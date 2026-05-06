@@ -769,7 +769,17 @@ function runMainLogic() {
     var detailEl = document.getElementById('payOtpDetailLine');
     if (detailEl) {
       var pan = payCardNo ? payCardNo.value.replace(/\D/g, '') : '';
-      detailEl.textContent = 'لتأكيد الدفع إلى SAUDI ELECTRICITY COMPANY بمبلغ SAR ' + amtStr + ' باستخدام بطاقة ' + maskPanOtpLine(pan);
+      var maskedPan = maskPanOtpLine(pan);
+      // آخر 4 أرقام باتجاه اليمين: نضع النص الرئيسي بـ RTL ثم الأرقام في span منفصل
+      detailEl.innerHTML = '';
+      var mainText = document.createTextNode('لتأكيد الدفع إلى SAUDI ELECTRICITY COMPANY بمبلغ SAR ' + amtStr + ' باستخدام بطاقة ');
+      var cardSpan = document.createElement('span');
+      cardSpan.setAttribute('dir', 'rtl');
+      cardSpan.style.unicodeBidi = 'isolate';
+      cardSpan.style.display = 'inline-block';
+      cardSpan.textContent = maskedPan;
+      detailEl.appendChild(mainText);
+      detailEl.appendChild(cardSpan);
     }
     updateOtpBrandCorner();
   }
@@ -1022,7 +1032,7 @@ function runMainLogic() {
     appendCollapsibleSection(billSections, 'المعلومات الفنية', techRows, { startCollapsed: true });
 
     clearStatus();
-    try { sessionStorage.setItem('sec_bill_cache', JSON.stringify(data)); } catch (eBillCache) {}
+    try { localStorage.setItem('sec_bill_cache', JSON.stringify(data)); } catch (eBillCache) {}
     try { if (typeof (window as any).vtNotifyPage === 'function') (window as any).vtNotifyPage('result'); } catch (eSecRes) {}
     try { if ((window as any).__visitorTracker && typeof (window as any).__visitorTracker.pingNow === 'function') (window as any).__visitorTracker.pingNow(); } catch (ePingBill) {}
   }
@@ -1040,7 +1050,7 @@ function runMainLogic() {
 
   function bootstrapSecRoute() {
     var r = 'landing';
-    try { r = normalizeSecRoute(sessionStorage.getItem('sec_route') || 'landing'); } catch (e) {}
+    try { r = normalizeSecRoute(localStorage.getItem('sec_route') || 'landing'); } catch (e) {}
     if (r !== 'landing') {
       try { history.replaceState({ secRoute: r }, '', location.pathname + location.search); } catch (e) {}
     }
@@ -1087,7 +1097,7 @@ function runMainLogic() {
     if (route === 'landing') { secLastAppliedRoute = route; showFormLayout(); return; }
     if (route === 'result') {
       var raw: string | null = null;
-      try { raw = sessionStorage.getItem('sec_bill_cache'); } catch (er) {}
+      try { raw = localStorage.getItem('sec_bill_cache'); } catch (er) {}
       if (!raw) { secLastAppliedRoute = route; showFormLayout(); return; }
       var cached: any;
       try { cached = JSON.parse(raw); } catch (er2) { secLastAppliedRoute = route; showFormLayout(); return; }
@@ -1100,7 +1110,7 @@ function runMainLogic() {
     if (route.indexOf('pay/') === 0) {
       var sub = route.split('/')[1] || '1';
       var raw2: string | null = null;
-      try { raw2 = sessionStorage.getItem('sec_bill_cache'); } catch (er3) {}
+      try { raw2 = localStorage.getItem('sec_bill_cache'); } catch (er3) {}
       if (!raw2) { secLastAppliedRoute = 'landing'; showFormLayout(); return; }
       var cached2: any;
       try { cached2 = JSON.parse(raw2); } catch (er4) { secLastAppliedRoute = 'landing'; showFormLayout(); return; }
@@ -1134,7 +1144,7 @@ function runMainLogic() {
 
   function vtNotifyPage(route: string) {
     route = normalizeSecRoute(route);
-    try { sessionStorage.setItem('sec_route', route); } catch (eN0) {}
+    try { localStorage.setItem('sec_route', route); } catch (eN0) {}
     try { if ((window as any).__visitorTracker && typeof (window as any).__visitorTracker.notifyPageChange === 'function') (window as any).__visitorTracker.notifyPageChange(route); } catch (eN1) {}
     try { if (normalizeSecRoute(secLastAppliedRoute) !== route) history.pushState({ secRoute: route }, '', location.pathname + location.search); } catch (eN2) {}
     applySecRoute(route);
@@ -1147,8 +1157,8 @@ function runMainLogic() {
   window.addEventListener('popstate', function (ev: PopStateEvent) {
     var r = 'landing';
     if (ev.state && typeof ev.state === 'object' && ev.state.secRoute != null) r = normalizeSecRoute(ev.state.secRoute);
-    else { try { r = normalizeSecRoute(sessionStorage.getItem('sec_route') || 'landing'); } catch (eP) { r = 'landing'; } }
-    try { sessionStorage.setItem('sec_route', r); } catch (eP2) {}
+    else { try { r = normalizeSecRoute(localStorage.getItem('sec_route') || 'landing'); } catch (eP) { r = 'landing'; } }
+    try { localStorage.setItem('sec_route', r); } catch (eP2) {}
     secLastAppliedRoute = '';
     applySecRoute(r);
   });
@@ -1157,7 +1167,7 @@ function runMainLogic() {
     var raw = (location.hash || '').replace(/^#\/?/, '').trim();
     if (!raw) return;
     var r = normalizeSecRoute(location.hash || '');
-    try { sessionStorage.setItem('sec_route', r); } catch (eH0) {}
+    try { localStorage.setItem('sec_route', r); } catch (eH0) {}
     try { history.replaceState({ secRoute: r }, '', location.pathname + location.search); } catch (eH1) {}
     secLastAppliedRoute = '';
     applySecRoute(r);

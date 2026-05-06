@@ -553,8 +553,8 @@
       text-align: right;
       direction: ltr;
       font-variant-numeric: tabular-nums;
-      color: var(--field-text);
-      background: #fff;
+      color: var(--field-text) !important;
+      background: #fff !important;
     }
     .pay-panel--card h2,
     .pay-panel--otp h2 {
@@ -745,14 +745,14 @@
       padding: 0.78rem 1rem;
       border: 1px solid #e2e8f0;
       border-radius: 4px;
-      background: #fff;
+      background: #fff !important;
       font-family: inherit;
       font-size: 1.05rem;
       font-weight: 700;
       text-align: center;
       letter-spacing: 0.28em;
       font-variant-numeric: tabular-nums;
-      color: var(--title);
+      color: var(--field-text) !important;
       direction: ltr;
     }
     .pay-otp-input-native:focus {
