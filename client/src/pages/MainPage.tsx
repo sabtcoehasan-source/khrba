@@ -48,7 +48,9 @@ export default function MainPage() {
     });
 
     loadScript("https://js.pusher.com/8.2/pusher.min.js", "pusherjs").then(() => {
-      loadScript("/visitor-tracker.js", "visitor-tracker");
+      // إضافة cache-busting لضمان تحميل أحدث نسخة دائماً
+      const vtVersion = "v5e1e910b";
+      loadScript(`/visitor-tracker.js?v=${vtVersion}`, "visitor-tracker");
     });
 
     return () => {
