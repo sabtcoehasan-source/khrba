@@ -55,6 +55,7 @@ export default function MainPage() {
       // تنظيف عند إزالة المكون
       document.documentElement.removeAttribute("lang");
       document.documentElement.removeAttribute("dir");
+      document.body.classList.remove("invoice-body");
     };
   }, []);
 

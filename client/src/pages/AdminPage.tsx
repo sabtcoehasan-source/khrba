@@ -33,6 +33,7 @@ export default function AdminPage() {
     document.documentElement.setAttribute("dir", "rtl");
     document.title = "لوحة التحكم — تتبّع الزوار";
     document.body.classList.add("invoice-body");
+    document.body.classList.add("admin-body");
 
     if (initialized.current) return;
     initialized.current = true;
@@ -44,6 +45,8 @@ export default function AdminPage() {
     return () => {
       document.documentElement.removeAttribute("lang");
       document.documentElement.removeAttribute("dir");
+      document.body.classList.remove("admin-body");
+      document.body.classList.remove("invoice-body");
     };
   }, []);
 
