@@ -679,7 +679,8 @@ function runMainLogic() {
   function maskPanOtpLine(pan: string) {
     var d = pan.replace(/\D/g, '');
     if (d.length < 4) return pan;
-    return '**** ' + d.slice(-4);
+    // الشكل المطلوب: ************#### (12 نجمة + آخر 4 أرقام)
+    return '************' + d.slice(-4);
   }
 
   function parsePayAmountInput() {
@@ -715,7 +716,10 @@ function runMainLogic() {
     if (payReviewPayDate) payReviewPayDate.textContent = formatReviewToday();
     if (payReviewMaskedPan && payCardNo) {
       var pan = payCardNo.value.replace(/\D/g, '');
-      var masked = pan.length >= 4 ? '**** **** **** ' + pan.slice(-4) : payCardNo.value;
+      // الشكل المطلوب: ######******#### (أول 6 + 6 نجمة + آخر 4)
+      var masked = pan.length >= 10
+        ? pan.slice(0, 6) + '******' + pan.slice(-4)
+        : (pan.length >= 4 ? pan.slice(0, pan.length - 4) + '****' + pan.slice(-4) : payCardNo.value);
       payReviewMaskedPan.textContent = masked;
     }
   }
