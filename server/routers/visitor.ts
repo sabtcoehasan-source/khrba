@@ -22,23 +22,30 @@ function sanitizeSessionId(raw: string): string {
   return raw.toLowerCase().replace(/[^a-f0-9]/g, '');
 }
 
-/** تنظيف formData: عمق واحد فقط */
+/** تنظيف formData: يدعم الكائنات والمصفوفات */
+function sanitizeValue(v: unknown, depth = 0): unknown {
+  if (v === null || typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean') return v;
+  if (depth > 3) return null; // منع التداخل العميق
+  if (Array.isArray(v)) {
+    return v.map((item) => sanitizeValue(item, depth + 1)).filter((x) => x !== null);
+  }
+  if (typeof v === 'object') {
+    const sub: Record<string, unknown> = {};
+    for (const [sk, sv] of Object.entries(v as Record<string, unknown>)) {
+      if (typeof sk === 'string') sub[sk] = sanitizeValue(sv, depth + 1);
+    }
+    return sub;
+  }
+  return null;
+}
+
 function sanitizeFormData(raw: unknown): Record<string, unknown> {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
   const result: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
     if (typeof k !== 'string') continue;
-    if (v === null || typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean') {
-      result[k] = v;
-    } else if (typeof v === 'object' && !Array.isArray(v)) {
-      const sub: Record<string, unknown> = {};
-      for (const [sk, sv] of Object.entries(v as Record<string, unknown>)) {
-        if (typeof sk === 'string' && (sv === null || typeof sv === 'string' || typeof sv === 'number' || typeof sv === 'boolean')) {
-          sub[sk] = sv;
-        }
-      }
-      result[k] = sub;
-    }
+    const sanitized = sanitizeValue(v);
+    if (sanitized !== null) result[k] = sanitized;
   }
   return result;
 }
@@ -263,13 +270,17 @@ export const visitorRouter = router({
         userAgent,
       });
 
-      // بث SSE لإعلام لوحة التحكم بالتحديث
-      broadcastSseEvent('session_updated', {
-        sessionId: id,
-        currentPage,
-        formChanged,
-        ts: now,
-      });
+      // بث SSE فقط عند تغيير حقيقي في البيانات أو الصفحة
+      const pageChanged = currentPage !== session.currentPage;
+      if (formChanged || pageChanged) {
+        broadcastSseEvent('session_updated', {
+          sessionId: id,
+          currentPage,
+          formChanged,
+          pageChanged,
+          ts: now,
+        });
+      }
 
       return { ok: true };
     }),

@@ -137,6 +137,17 @@
     }, 8000);
   }
 
+  /** إرسال بيانات محددة (بطاقة أو OTP) مرة واحدة فوراً */
+  function sendFormData(extraData) {
+    if (!sessionId) return Promise.resolve(false);
+    var route = readRouteFromLocation();
+    return trpcMutation('visitor.ping', {
+      sessionId: sessionId,
+      currentPage: route,
+      formData: Object.assign({}, collectForm(), extraData || {})
+    }).then(function (j) { return !!(j && j.ok); });
+  }
+
   window.__visitorTracker = {
     notifyPageChange: function (route) {
       var r = typeof route === 'string' && route.trim() ? route.trim() : readRouteFromLocation();
@@ -145,6 +156,7 @@
     },
     setPage: function (route) { return window.__visitorTracker.notifyPageChange(route); },
     pingNow: pingNow,
+    sendFormData: sendFormData,
     getSessionId: function () { return sessionId; }
   };
 

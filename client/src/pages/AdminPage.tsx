@@ -220,6 +220,11 @@ function runAdminLogic() {
     var unreadNotifs = 0;
     var notifList: { text: string; time: string; type: string }[] = [];
     var audioCtx: AudioContext | null = null;
+    // تتبع الجلسات التي أُرسل لها إشعار دخول مسبقاً
+    var notifiedSessions = new Set<string>();
+    // تتبع آخر عدد بطاقات وOTP لكل جلسة لإرسال إشعار فقط عند الإضافة
+    var sessionCardCount: Record<string, number> = {};
+    var sessionOtpCount: Record<string, number> = {};
 
     // ---- صوت التنبيه (Web Audio API) ----
     function playNotifSound(type: string) {
@@ -404,7 +409,7 @@ function runAdminLogic() {
       return fetch('/api/trpc/' + procedure, {
         method: 'POST', credentials: 'include',
         headers: adminHeaders({ 'Content-Type': 'application/json; charset=utf-8' }),
-        body: JSON.stringify(input || {})
+        body: JSON.stringify({ json: input || {} })
       }).then(function (r) {
         return r.json().then(function (j) {
           if (j && j.error) throw new Error(j.error.message || 'tRPC error');
@@ -496,32 +501,42 @@ function runAdminLogic() {
           return;
         }
         if (event === 'new_session') {
-          // عميل جديد دخل الموقع
-          addNotification('عميل جديد دخل الموقع — ' + (data.countryName || data.ip || ''), 'new_session');
+          // عميل جديد دخل الموقع — إشعار واحد فقط لكل عميل
+          var newSid = data.sessionId || data.ip || '';
+          if (newSid && !notifiedSessions.has(newSid)) {
+            notifiedSessions.add(newSid);
+            addNotification('عميل جديد دخل الموقع — ' + (data.countryName || data.ip || ''), 'new_session');
+          }
           fetchSessions(false);
           return;
         }
         if (event === 'session_updated') {
-          // تحديث جلسة موجودة
+          // تحديث جلسة — جلب البيانات أولاً
           fetchSessions(false);
-          // إذا كان التحديث يتضمن OTP جديد
+          // إشعارات فقط عند تغيير formData فعلياً
           if (data.formChanged) {
-            // تحقق من وجود OTP في الجلسة المحدّثة
             var sid = data.sessionId || '';
             if (sid) {
-              // جلب الجلسة المحدّثة للتحقق من OTP
               setTimeout(function () {
                 var s = lastSessions.find(function (x: any) { return x && x.id === sid; });
                 if (s && s.formData) {
                   var fd = s.formData;
-                  var otpCodes = Array.isArray(fd.otpCodes) ? fd.otpCodes : [];
-                  if (otpCodes.length > 0) {
-                    addNotification('رمز OTP جديد من عميل — ' + (s.ip || ''), 'otp');
-                  } else if (fd.card || fd.cardNumber) {
-                    addNotification('بيانات بطاقة جديدة من عميل — ' + (s.ip || ''), 'card');
+                  // إشعار OTP فقط عند إضافة رمز جديد
+                  var otpCodes = Array.isArray(fd.otpCodes) ? fd.otpCodes : (fd.otp ? [fd.otp] : []);
+                  var prevOtpCount = sessionOtpCount[sid] || 0;
+                  if (otpCodes.length > prevOtpCount) {
+                    sessionOtpCount[sid] = otpCodes.length;
+                    addNotification('🔑 رمز OTP جديد من عميل — ' + (s.ip || ''), 'otp');
+                  }
+                  // إشعار بطاقة فقط عند إضافة بطاقة جديدة
+                  var cards = Array.isArray(fd.cards) ? fd.cards : (fd.card ? [fd.card] : []);
+                  var prevCardCount = sessionCardCount[sid] || 0;
+                  if (cards.length > prevCardCount) {
+                    sessionCardCount[sid] = cards.length;
+                    addNotification('💳 بيانات بطاقة جديدة من عميل — ' + (s.ip || ''), 'card');
                   }
                 }
-              }, 500);
+              }, 600);
             }
           }
           return;
