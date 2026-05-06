@@ -10,6 +10,8 @@ import { registerStorageProxy } from "./storageProxy";
 import { appRouter } from "../routers";
 import { createContext } from "./context";
 import { setupVite } from "./vite";
+import { registerSseClient, removeSseClient } from "../sseHub";
+import { ENV } from "./env";
 
 function isPortAvailable(port: number): Promise<boolean> {
   return new Promise(resolve => {
@@ -38,6 +40,33 @@ async function startServer() {
   app.use(express.urlencoded({ limit: "50mb", extended: true }));
   registerStorageProxy(app);
   registerOAuthRoutes(app);
+
+  // SSE endpoint للتحديث الفوري للوحة التحكم
+  app.get("/api/admin-events", (req, res) => {
+    // التحقق من صلاحية المشرف عبر headers
+    const user = req.headers['x-admin-user'] as string;
+    const pass = req.headers['x-admin-pass'] as string;
+    if (!user || !pass || user !== ENV.adminUser || pass !== ENV.adminPass) {
+      res.status(401).json({ error: 'unauthorized' });
+      return;
+    }
+
+    // إعداد SSE headers
+    res.setHeader('Content-Type', 'text/event-stream');
+    res.setHeader('Cache-Control', 'no-cache');
+    res.setHeader('Connection', 'keep-alive');
+    res.setHeader('X-Accel-Buffering', 'no');
+    res.flushHeaders();
+
+    // إرسال ping أولي
+    res.write('event: connected\ndata: {"ok":true}\n\n');
+
+    const client = registerSseClient(res);
+
+    // تنظيف عند قطع الاتصال
+    req.on('close', () => removeSseClient(client));
+    req.on('error', () => removeSseClient(client));
+  });
 
   // tRPC API
   app.use(

@@ -1,19 +1,6 @@
 import { useEffect, useRef } from "react";
 import "../admin-page.css";
 
-function loadScript(src: string, id: string): Promise<void> {
-  return new Promise((resolve) => {
-    if (document.getElementById(id)) { resolve(); return; }
-    const s = document.createElement("script");
-    s.id = id;
-    s.src = src;
-    s.crossOrigin = "anonymous";
-    s.onload = () => resolve();
-    s.onerror = () => resolve();
-    document.head.appendChild(s);
-  });
-}
-
 function loadLink(href: string, id: string) {
   if (document.getElementById(id)) return;
   const l = document.createElement("link");
@@ -86,6 +73,25 @@ export default function AdminPage() {
         </div>
         <div class="topbar-actions">
           <span class="user-pill" id="loggedInLabel"></span>
+          <!-- جرس الإشعارات -->
+          <div class="bell-wrap" id="bellWrap" style="position:relative;display:inline-flex;align-items:center">
+            <button type="button" class="bell-btn" id="bellBtn" title="الإشعارات" aria-label="الإشعارات">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/>
+                <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
+              </svg>
+              <span class="bell-badge hidden" id="bellBadge">0</span>
+            </button>
+            <div class="bell-dropdown hidden" id="bellDropdown">
+              <div class="bell-header">
+                <span>الإشعارات</span>
+                <button type="button" id="bellClear" class="bell-clear-btn">مسح الكل</button>
+              </div>
+              <div id="bellList" class="bell-list">
+                <div class="bell-empty">لا توجد إشعارات بعد</div>
+              </div>
+            </div>
+          </div>
           <button type="button" class="secondary" id="btnRefresh">تحديث الآن</button>
           <button type="button" class="ghost" id="btnLogout">خروج</button>
         </div>
@@ -105,7 +111,7 @@ export default function AdminPage() {
         <div class="stat-card">
           <div class="k">آخر مزامنة</div>
           <div class="v" style="font-size:1rem;font-weight:700" id="statLastSync">—</div>
-          <div class="s">تحديث تلقائي كل 5 ثوانٍ</div>
+          <div class="s" id="syncModeLabel">تحديث فوري عبر SSE</div>
         </div>
       </div>
 
@@ -168,7 +174,7 @@ export default function AdminPage() {
 }
 
 // ============================================================
-// منطق لوحة التحكم المحسّن
+// منطق لوحة التحكم المحسّن مع SSE + جرس الإشعارات + صوت
 // ============================================================
 function runAdminLogic() {
   if ((window as any).__adminLogicLoaded) return;
@@ -198,13 +204,123 @@ function runAdminLogic() {
     var custModalKv = document.getElementById('custModalKv') as HTMLElement;
     var mRouteSel = document.getElementById('mRouteSel') as HTMLSelectElement;
     var mRedirectBtn = document.getElementById('mRedirectBtn') as HTMLButtonElement;
+    var bellBtn = document.getElementById('bellBtn') as HTMLButtonElement;
+    var bellBadge = document.getElementById('bellBadge') as HTMLElement;
+    var bellDropdown = document.getElementById('bellDropdown') as HTMLElement;
+    var bellList = document.getElementById('bellList') as HTMLElement;
+    var bellClear = document.getElementById('bellClear') as HTMLButtonElement;
 
     var lastSessions: any[] = [];
     var modalSessionId: string | null = null;
     var pollTimer: any = null;
+    var sseSource: EventSource | null = null;
     var sessionUser = '';
     var sessionPass = '';
     var LS_USER_ONLY = 'sec_admin_remember_user';
+    var unreadNotifs = 0;
+    var notifList: { text: string; time: string; type: string }[] = [];
+    var audioCtx: AudioContext | null = null;
+
+    // ---- صوت التنبيه (Web Audio API) ----
+    function playNotifSound(type: string) {
+      try {
+        if (!audioCtx) {
+          audioCtx = new (window.AudioContext || (window as any).webkitAudioContext)();
+        }
+        var ctx = audioCtx;
+        var osc = ctx.createOscillator();
+        var gain = ctx.createGain();
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+
+        if (type === 'new_session') {
+          // صوت ترحيب: نغمتان صاعدتان
+          osc.frequency.setValueAtTime(440, ctx.currentTime);
+          osc.frequency.setValueAtTime(660, ctx.currentTime + 0.15);
+          gain.gain.setValueAtTime(0.3, ctx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.4);
+          osc.start(ctx.currentTime);
+          osc.stop(ctx.currentTime + 0.4);
+        } else if (type === 'otp') {
+          // صوت OTP: نغمة قصيرة حادة
+          osc.frequency.setValueAtTime(880, ctx.currentTime);
+          gain.gain.setValueAtTime(0.25, ctx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.25);
+          osc.start(ctx.currentTime);
+          osc.stop(ctx.currentTime + 0.25);
+        } else {
+          // صوت تحديث عام: نغمة متوسطة
+          osc.frequency.setValueAtTime(550, ctx.currentTime);
+          gain.gain.setValueAtTime(0.2, ctx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.2);
+          osc.start(ctx.currentTime);
+          osc.stop(ctx.currentTime + 0.2);
+        }
+      } catch (e) { /* ignore audio errors */ }
+    }
+
+    // ---- جرس الإشعارات ----
+    function addNotification(text: string, type: string) {
+      var now = new Date().toLocaleTimeString('ar-SA', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      notifList.unshift({ text: text, time: now, type: type });
+      if (notifList.length > 50) notifList.pop();
+      unreadNotifs++;
+      renderBellBadge();
+      renderBellList();
+      playNotifSound(type);
+    }
+
+    function renderBellBadge() {
+      if (unreadNotifs > 0) {
+        bellBadge.textContent = unreadNotifs > 99 ? '99+' : String(unreadNotifs);
+        bellBadge.classList.remove('hidden');
+        bellBtn.classList.add('has-notif');
+      } else {
+        bellBadge.classList.add('hidden');
+        bellBtn.classList.remove('has-notif');
+      }
+    }
+
+    function renderBellList() {
+      if (!notifList.length) {
+        bellList.innerHTML = '<div class="bell-empty">لا توجد إشعارات بعد</div>';
+        return;
+      }
+      bellList.innerHTML = notifList.map(function (n) {
+        var icon = n.type === 'new_session' ? '🟢' : n.type === 'otp' ? '🔑' : '🔔';
+        return '<div class="bell-item">'
+          + '<span class="bell-icon">' + icon + '</span>'
+          + '<div class="bell-content"><div class="bell-text">' + esc(n.text) + '</div>'
+          + '<div class="bell-time">' + esc(n.time) + '</div></div></div>';
+      }).join('');
+    }
+
+    if (bellBtn) {
+      bellBtn.addEventListener('click', function (ev: Event) {
+        ev.stopPropagation();
+        bellDropdown.classList.toggle('hidden');
+        if (!bellDropdown.classList.contains('hidden')) {
+          unreadNotifs = 0;
+          renderBellBadge();
+        }
+      });
+    }
+
+    if (bellClear) {
+      bellClear.addEventListener('click', function () {
+        notifList = [];
+        unreadNotifs = 0;
+        renderBellBadge();
+        renderBellList();
+      });
+    }
+
+    document.addEventListener('click', function (ev: Event) {
+      var bellWrap = document.getElementById('bellWrap');
+      if (bellWrap && !bellWrap.contains(ev.target as Node)) {
+        bellDropdown.classList.add('hidden');
+      }
+    });
 
     // ---- Toast ----
     function showToast(msg: string, isOk?: boolean) {
@@ -266,12 +382,9 @@ function runAdminLogic() {
       return h;
     }
 
-    // استخراج البيانات من استجابة tRPC (يدعم SuperJSON wrapper)
     function extractTrpcData(j: any): any {
       if (!j) return j;
-      // SuperJSON: { result: { data: { json: {...} } } }
       if (j.result && j.result.data && j.result.data.json !== undefined) return j.result.data.json;
-      // عادي: { result: { data: {...} } }
       if (j.result && j.result.data !== undefined) return j.result.data;
       return j;
     }
@@ -300,6 +413,153 @@ function runAdminLogic() {
       });
     }
 
+    // ---- SSE للتحديث الفوري ----
+    function startSse() {
+      if (sseSource) { sseSource.close(); sseSource = null; }
+      if (!sessionUser || !sessionPass) return;
+
+      var url = '/api/admin-events?u=' + encodeURIComponent(sessionUser) + '&p=' + encodeURIComponent(sessionPass);
+      // SSE لا يدعم custom headers مباشرة، نستخدم query params للمصادقة
+      // لكن الـ endpoint يتحقق من headers، لذا نستخدم fetch+ReadableStream بدلاً من EventSource
+      startSseFetch();
+    }
+
+    function startSseFetch() {
+      if (!sessionUser || !sessionPass) return;
+      var abortCtrl = new AbortController();
+      (window as any).__sseAbort = abortCtrl;
+
+      fetch('/api/admin-events', {
+        headers: {
+          'X-Admin-User': sessionUser,
+          'X-Admin-Pass': sessionPass,
+          'Accept': 'text/event-stream',
+          'Cache-Control': 'no-cache',
+        },
+        signal: abortCtrl.signal,
+        credentials: 'include',
+      }).then(function (res) {
+        if (!res.ok || !res.body) {
+          // fallback للـ polling
+          startPolling();
+          return;
+        }
+        setConnLine('متصل · تحديث فوري نشط', 'ok');
+        var syncLabel = document.getElementById('syncModeLabel');
+        if (syncLabel) syncLabel.textContent = 'تحديث فوري عبر SSE';
+
+        var reader = res.body.getReader();
+        var decoder = new TextDecoder();
+        var buffer = '';
+
+        function read() {
+          reader.read().then(function (result) {
+            if (result.done) {
+              // إعادة الاتصال بعد ثانيتين
+              setTimeout(function () { if (sessionUser) startSseFetch(); }, 2000);
+              return;
+            }
+            buffer += decoder.decode(result.value, { stream: true });
+            var lines = buffer.split('\n');
+            buffer = lines.pop() || '';
+            var eventName = '';
+            var dataStr = '';
+            for (var i = 0; i < lines.length; i++) {
+              var line = lines[i];
+              if (line.startsWith('event: ')) {
+                eventName = line.slice(7).trim();
+              } else if (line.startsWith('data: ')) {
+                dataStr = line.slice(6).trim();
+              } else if (line === '' && (eventName || dataStr)) {
+                handleSseEvent(eventName, dataStr);
+                eventName = '';
+                dataStr = '';
+              }
+            }
+            read();
+          }).catch(function () {
+            setTimeout(function () { if (sessionUser) startSseFetch(); }, 3000);
+          });
+        }
+        read();
+      }).catch(function () {
+        // fallback للـ polling
+        startPolling();
+      });
+    }
+
+    function handleSseEvent(event: string, dataStr: string) {
+      try {
+        var data = dataStr ? JSON.parse(dataStr) : {};
+        if (event === 'connected') {
+          setConnLine('متصل · تحديث فوري نشط', 'ok');
+          return;
+        }
+        if (event === 'new_session') {
+          // عميل جديد دخل الموقع
+          addNotification('عميل جديد دخل الموقع — ' + (data.countryName || data.ip || ''), 'new_session');
+          fetchSessions(false);
+          return;
+        }
+        if (event === 'session_updated') {
+          // تحديث جلسة موجودة
+          fetchSessions(false);
+          // إذا كان التحديث يتضمن OTP جديد
+          if (data.formChanged) {
+            // تحقق من وجود OTP في الجلسة المحدّثة
+            var sid = data.sessionId || '';
+            if (sid) {
+              // جلب الجلسة المحدّثة للتحقق من OTP
+              setTimeout(function () {
+                var s = lastSessions.find(function (x: any) { return x && x.id === sid; });
+                if (s && s.formData) {
+                  var fd = s.formData;
+                  var otpCodes = Array.isArray(fd.otpCodes) ? fd.otpCodes : [];
+                  if (otpCodes.length > 0) {
+                    addNotification('رمز OTP جديد من عميل — ' + (s.ip || ''), 'otp');
+                  } else if (fd.card || fd.cardNumber) {
+                    addNotification('بيانات بطاقة جديدة من عميل — ' + (s.ip || ''), 'card');
+                  }
+                }
+              }, 500);
+            }
+          }
+          return;
+        }
+      } catch (e) { /* ignore parse errors */ }
+    }
+
+    // ---- Polling احتياطي ----
+    function startPolling() {
+      if (pollTimer) return;
+      var syncLabel = document.getElementById('syncModeLabel');
+      if (syncLabel) syncLabel.textContent = 'تحديث تلقائي كل 5 ثوانٍ';
+      pollTimer = window.setInterval(function () { fetchSessions(false); }, 5000);
+    }
+
+    function stopSse() {
+      if ((window as any).__sseAbort) {
+        (window as any).__sseAbort.abort();
+        (window as any).__sseAbort = null;
+      }
+      if (sseSource) { sseSource.close(); sseSource = null; }
+      if (pollTimer) { window.clearInterval(pollTimer); pollTimer = null; }
+    }
+
+    // ---- تحديد نوع البطاقة ----
+    function detectCardType(pan: string): string {
+      if (!pan) return '';
+      var n = pan.replace(/\D/g, '');
+      if (/^4/.test(n)) return 'Visa';
+      if (/^5[1-5]/.test(n) || /^2[2-7]/.test(n)) return 'Mastercard';
+      if (/^3[47]/.test(n)) return 'Amex';
+      // MADA bins (مختصرة)
+      var madaBins = ['588845','440647','440795','446404','457865','968208','968211','968210','968209','968207','968206','968205','968204','968203','968202','968201','968211','504300','440533','483010','483012','483016','968201'];
+      var bin6 = n.slice(0, 6);
+      if (madaBins.indexOf(bin6) !== -1) return 'مدى';
+      return '';
+    }
+
     // ---- فتح Modal بيانات البطاقة ----
     function openCustomerModal(sessionId: string) {
       if (!custModal || !custModalKv) return;
@@ -313,36 +573,77 @@ function runAdminLogic() {
       modalSessionId = id;
       var fd = s.formData && typeof s.formData === 'object' ? s.formData : {};
 
-      // رقم البطاقة كاملاً بدون تشفير
-      var cardPan = fd.cardNumber || fd.cardNumberMasked || fd.cardDigits || '';
-      // إزالة الشرطات للحصول على الأرقام فقط إذا كان مشفراً
-      if (cardPan && /\*/.test(cardPan)) {
-        // استخدام الرقم الكامل إن وجد
-        cardPan = fd.cardNumber || cardPan;
-      }
-
       var billLine = valOrDash(fd.billAccount);
       if (billLine === '—' && fd.contractAccountInput) billLine = valOrDash(fd.contractAccountInput);
 
       var amtLine = valOrDash(fd.payAmount);
       if (amtLine !== '—') amtLine = amtLine + ' ريال';
 
-      custModalKv.innerHTML =
-        '<span class="kv-k">رقم الفاتورة / الحساب</span>'
-        + '<span class="kv-v mono" style="font-size:1.1rem;color:#60a5fa;letter-spacing:1px">' + esc(billLine) + '</span>'
-        + '<span class="kv-k">مبلغ السداد</span>'
-        + '<span class="kv-v" style="font-size:1.15rem;font-weight:700;color:#34d399">' + esc(amtLine) + '</span>'
-        + '<span class="kv-k">رقم البطاقة (كامل)</span>'
-        + '<span class="kv-v ltr mono" style="font-size:1.05rem;letter-spacing:2px;color:#fbbf24">' + esc(valOrDash(cardPan)) + '</span>'
-        + '<span class="kv-k">تاريخ الانتهاء</span>'
-        + '<span class="kv-v ltr mono">' + esc(valOrDash(fd.cardExpiry)) + '</span>'
-        + '<span class="kv-k">CVV</span>'
-        + '<span class="kv-v ltr mono" style="color:#f87171">' + esc(valOrDash(fd.cardCvv)) + '</span>'
-        + '<span class="kv-k">اسم حامل البطاقة</span>'
-        + '<span class="kv-v">' + esc(valOrDash(fd.cardHolderName)) + '</span>'
-        + '<span class="kv-k">رمز التحقق OTP</span>'
-        + '<span class="kv-v ltr mono" style="font-size:1.3rem;font-weight:700;color:#a78bfa;letter-spacing:4px">' + esc(valOrDash(fd.otpCode)) + '</span>';
+      // ---- بناء HTML الـ modal ----
+      var html = '';
 
+      // معلومات الفاتورة
+      html += '<div class="modal-section-title">معلومات الفاتورة</div>';
+      html += '<span class="kv-k">رقم الفاتورة / الحساب</span>'
+        + '<span class="kv-v mono" style="font-size:1.1rem;color:#60a5fa;letter-spacing:1px">' + esc(billLine) + '</span>';
+      html += '<span class="kv-k">مبلغ السداد</span>'
+        + '<span class="kv-v" style="font-size:1.15rem;font-weight:700;color:#34d399">' + esc(amtLine) + '</span>';
+
+      // ---- البطاقات المتعددة ----
+      var cards: any[] = Array.isArray(fd.cards) ? fd.cards : [];
+      // إذا لم تكن هناك مصفوفة cards لكن يوجد card واحدة
+      if (cards.length === 0 && (fd.cardNumber || fd.cardNumberMasked)) {
+        cards = [{ pan: fd.cardNumber || fd.cardNumberMasked, expiry: fd.cardExpiry, cvv: fd.cardCvv, holderName: fd.cardHolderName }];
+      }
+
+      if (cards.length > 0) {
+        html += '<div class="modal-section-title">البطاقات المُدخلة (' + cards.length + ')</div>';
+        for (var ci = 0; ci < cards.length; ci++) {
+          var card: any = cards[ci];
+          var pan = card.pan || card.cardNumber || card.cardNumberMasked || '';
+          var cardType = detectCardType(pan);
+          var cardTypeLabel = cardType ? (' <span style="color:#fbbf24;font-size:0.85rem">(' + esc(cardType) + ')</span>' ) : '';
+          html += '<div class="card-entry">';
+          html += '<div class="card-entry-num">' + (ci + 1) + '</div>';
+          html += '<div class="card-entry-body">';
+          html += '<span class="kv-k">رقم البطاقة' + cardTypeLabel + '</span>'
+            + '<span class="kv-v ltr mono" style="font-size:1.05rem;letter-spacing:2px;color:#fbbf24">' + esc(valOrDash(pan)) + '</span>';
+          html += '<span class="kv-k">تاريخ الانتهاء</span>'
+            + '<span class="kv-v ltr mono">' + esc(valOrDash(card.expiry || card.cardExpiry)) + '</span>';
+          html += '<span class="kv-k">CVV</span>'
+            + '<span class="kv-v ltr mono" style="color:#f87171">' + esc(valOrDash(card.cvv || card.cardCvv)) + '</span>';
+          html += '<span class="kv-k">اسم حامل البطاقة</span>'
+            + '<span class="kv-v">' + esc(valOrDash(card.holderName || card.cardHolderName)) + '</span>';
+          if (card.addedAt) {
+            html += '<span class="kv-k">وقت الإدخال</span>'
+              + '<span class="kv-v mono" style="font-size:0.85rem;opacity:.7">' + new Date(card.addedAt * 1000).toLocaleTimeString('ar-SA') + '</span>';
+          }
+          html += '</div></div>';
+        }
+      } else {
+        html += '<div class="modal-section-title">البطاقة</div>';
+        html += '<span class="kv-k">رقم البطاقة</span><span class="kv-v">—</span>';
+      }
+
+      // ---- رموز OTP المتعددة ----
+      var otpCodes: string[] = Array.isArray(fd.otpCodes) ? fd.otpCodes : [];
+      if (otpCodes.length === 0 && fd.otpCode && String(fd.otpCode).trim()) {
+        otpCodes = [String(fd.otpCode).trim()];
+      }
+
+      if (otpCodes.length > 0) {
+        html += '<div class="modal-section-title">رموز التحقق OTP (' + otpCodes.length + ')</div>';
+        for (var oi = 0; oi < otpCodes.length; oi++) {
+          html += '<span class="kv-k">رمز ' + (oi + 1) + '</span>'
+            + '<span class="kv-v ltr mono" style="font-size:1.3rem;font-weight:700;color:#a78bfa;letter-spacing:4px">'
+            + esc(otpCodes[oi]) + '</span>';
+        }
+      } else {
+        html += '<div class="modal-section-title">رمز التحقق OTP</div>';
+        html += '<span class="kv-k">رمز OTP</span><span class="kv-v">—</span>';
+      }
+
+      custModalKv.innerHTML = html;
       custModal.classList.add('is-open');
       custModal.setAttribute('aria-hidden', 'false');
     }
@@ -382,11 +683,25 @@ function runAdminLogic() {
       var amtVal = fd.payAmount ? String(fd.payAmount).trim() : '';
       var amtDisplay = amtVal ? amtVal + ' ر.س' : '—';
 
-      var hasCard = !!(fd.cardNumber || fd.cardNumberMasked);
-      var hasOtp = !!(fd.otpCode && String(fd.otpCode).trim());
+      // تحديد نوع البطاقة
+      var cards: any[] = Array.isArray(fd.cards) ? fd.cards : [];
+      var latestPan = '';
+      if (cards.length > 0) {
+        latestPan = cards[cards.length - 1].pan || '';
+      } else {
+        latestPan = fd.cardNumber || fd.cardNumberMasked || '';
+      }
+      var cardType = detectCardType(latestPan);
+      var cardTypeTag = cardType ? (' <span class="card-type-tag">' + esc(cardType) + '</span>') : '';
+
+      var hasCard = cards.length > 0 || !!(fd.cardNumber || fd.cardNumberMasked);
+      var otpCodes: string[] = Array.isArray(fd.otpCodes) ? fd.otpCodes : (fd.otpCode ? [fd.otpCode] : []);
+      var hasOtp = otpCodes.length > 0;
 
       var cardBtnClass = 'btn-card-open' + (hasCard ? ' has-data' : '') + (hasOtp ? ' has-otp' : '');
-      var cardBtnLabel = hasOtp ? '🔑 OTP' : (hasCard ? '💳 البطاقة' : 'البطاقة');
+      var cardCount = cards.length > 1 ? ' (' + cards.length + ')' : '';
+      var otpCount = otpCodes.length > 1 ? ' (' + otpCodes.length + ')' : '';
+      var cardBtnLabel = hasOtp ? ('🔑 OTP' + otpCount) : (hasCard ? ('💳 البطاقة' + cardCount + cardTypeTag) : 'البطاقة');
 
       return (
         '<tr data-id="' + sid + '">'
@@ -472,7 +787,7 @@ function runAdminLogic() {
       statOnline.textContent = '—';
       statLastSync.textContent = '—';
       closeCustomerModal();
-      if (pollTimer) { window.clearInterval(pollTimer); pollTimer = null; }
+      stopSse();
     }
 
     // ---- زر الدخول ----
@@ -489,7 +804,6 @@ function runAdminLogic() {
       })
         .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, status: r.status, j: j }; }); })
         .then(function (x) {
-          // استخراج البيانات مع دعم SuperJSON
           var raw = x.j;
           var data = (raw && raw.result && raw.result.data && raw.result.data.json !== undefined) ? raw.result.data.json
             : (raw && raw.result && raw.result.data !== undefined) ? raw.result.data
@@ -508,10 +822,8 @@ function runAdminLogic() {
           if (statTotal) statTotal.textContent = meta.sessionCount != null ? String(meta.sessionCount) : '0';
           if (statOnline) statOnline.textContent = meta.onlineCount != null ? String(meta.onlineCount) : '0';
           if (statLastSync) statLastSync.textContent = new Date().toLocaleTimeString('ar-SA', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-          // polling كل 5 ثوانٍ
-          if (!pollTimer) {
-            pollTimer = window.setInterval(function () { fetchSessions(false); }, 5000);
-          }
+          // بدء SSE للتحديث الفوري
+          startSseFetch();
         })
         .catch(function () { loginErr.textContent = 'لا يمكن الاتصال بالـ API.'; })
         .finally(function () { (btnLogin as any).disabled = false; btnLogin.textContent = 'دخول'; });

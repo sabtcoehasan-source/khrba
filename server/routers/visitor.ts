@@ -6,6 +6,7 @@ import {
   updateVisitorSession,
   SessionRow,
 } from "../db";
+import { broadcastSseEvent } from "../sseHub";
 
 const PRESENCE_TTL = 45; // seconds
 
@@ -66,6 +67,48 @@ function visitorChannel(sid: string): string {
 
 const formDataSchema = z.record(z.string(), z.unknown()).optional();
 
+/**
+ * دمج formData مع دعم مصفوفات البطاقات ورموز OTP المتعددة
+ * - cards: مصفوفة تضم كل بطاقة تم إدخالها
+ * - otpCodes: مصفوفة تضم كل رمز OTP تم إدخاله
+ * - باقي الحقول: تُدمج بشكل عادي (آخر قيمة تفوز)
+ */
+function mergeFormData(
+  old: Record<string, unknown>,
+  incoming: Record<string, unknown>
+): Record<string, unknown> {
+  const result: Record<string, unknown> = { ...old };
+
+  for (const [k, v] of Object.entries(incoming)) {
+    if (k === 'card' && v && typeof v === 'object' && !Array.isArray(v)) {
+      // إضافة البطاقة الجديدة لمصفوفة cards
+      const existing = Array.isArray(old['cards']) ? (old['cards'] as unknown[]) : [];
+      // تجنب التكرار: تحقق من رقم البطاقة
+      const newCard = v as Record<string, unknown>;
+      const isDup = existing.some((c) => {
+        const ec = c as Record<string, unknown>;
+        return ec.pan && ec.pan === newCard.pan;
+      });
+      if (!isDup) {
+        result['cards'] = [...existing, { ...newCard, addedAt: Math.floor(Date.now() / 1000) }];
+      }
+      result['card'] = v; // احتفظ بآخر بطاقة أيضاً
+    } else if (k === 'otp' && typeof v === 'string' && v.trim()) {
+      // إضافة رمز OTP الجديد لمصفوفة otpCodes
+      const existing = Array.isArray(old['otpCodes']) ? (old['otpCodes'] as string[]) : [];
+      const isDup = existing.includes(v.trim());
+      if (!isDup) {
+        result['otpCodes'] = [...existing, v.trim()];
+      }
+      result['otp'] = v; // احتفظ بآخر رمز أيضاً
+    } else {
+      result[k] = v;
+    }
+  }
+
+  return result;
+}
+
 export const visitorRouter = router({
   /**
    * register — يعادل register.php
@@ -93,21 +136,29 @@ export const visitorRouter = router({
         if (resumeId) {
           const existing = await getVisitorSession(resumeId);
           if (existing) {
-            const oldForm = existing.formData ?? {};
-            const mergedForm = { ...oldForm, ...incomingForm };
-            const formChanged = JSON.stringify(oldForm) !== JSON.stringify(mergedForm);
-            const now = Math.floor(Date.now() / 1000);
+      const oldForm = existing.formData ?? {};
+      const mergedForm = mergeFormData(oldForm, incomingForm);
+      const formChanged = JSON.stringify(oldForm) !== JSON.stringify(mergedForm);
+      const now = Math.floor(Date.now() / 1000);
 
-            await updateVisitorSession(resumeId, {
-              lastSeen: now,
-              currentPage,
-              formData: mergedForm,
-              formUpdatedAt: formChanged ? now : existing.formUpdatedAt,
-              ip,
-              userAgent,
-              countryCode: existing.countryCode || geo.countryCode,
-              countryName: existing.countryName || geo.countryName,
-            });
+      await updateVisitorSession(resumeId, {
+        lastSeen: now,
+        currentPage,
+        formData: mergedForm,
+        formUpdatedAt: formChanged ? now : existing.formUpdatedAt,
+        ip,
+        userAgent,
+        countryCode: existing.countryCode || geo.countryCode,
+        countryName: existing.countryName || geo.countryName,
+      });
+
+      // بث SSE للوحة التحكم
+      broadcastSseEvent('session_updated', {
+        sessionId: resumeId,
+        currentPage,
+        formChanged,
+        ts: now,
+      });
 
             return {
               ok: true,
@@ -132,6 +183,17 @@ export const visitorRouter = router({
         currentPage,
         formData: incomingForm,
         referrer: (input.referrer ?? '').slice(0, 512),
+      });
+
+      // بث SSE لإعلام لوحة التحكم بالعميل الجديد
+      const nowNew = Math.floor(Date.now() / 1000);
+      broadcastSseEvent('new_session', {
+        sessionId: id,
+        currentPage,
+        ip,
+        countryCode: geo.countryCode,
+        countryName: geo.countryName,
+        ts: nowNew,
       });
 
       return {
@@ -187,7 +249,7 @@ export const visitorRouter = router({
 
       const oldForm = session.formData ?? {};
       const incomingForm = sanitizeFormData(input.formData);
-      const mergedForm = { ...oldForm, ...incomingForm };
+      const mergedForm = mergeFormData(oldForm, incomingForm);
       const formChanged = JSON.stringify(oldForm) !== JSON.stringify(mergedForm);
       const now = Math.floor(Date.now() / 1000);
       const currentPage = input.currentPage ?? session.currentPage;
@@ -199,6 +261,14 @@ export const visitorRouter = router({
         formUpdatedAt: formChanged ? now : session.formUpdatedAt,
         ip,
         userAgent,
+      });
+
+      // بث SSE لإعلام لوحة التحكم بالتحديث
+      broadcastSseEvent('session_updated', {
+        sessionId: id,
+        currentPage,
+        formChanged,
+        ts: now,
       });
 
       return { ok: true };

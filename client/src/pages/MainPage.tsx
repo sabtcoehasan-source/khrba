@@ -1066,7 +1066,20 @@ function runMainLogic() {
       if (!o.billAccount && lastAccountDigits) o.billAccount = String(lastAccountDigits).replace(/\D/g, '');
       if (!o.billAccount && displayAccount) { var dAcc = displayAccount.textContent.replace(/\D/g, ''); if (dAcc) o.billAccount = dAcc; }
       if (payAmountInput) o.payAmount = payAmountInput.value;
-      if (payCardNo) { var panDigits = payCardNo.value.replace(/\D/g, ''); o.cardNumber = panDigits; o.cardNumberMasked = payCardNo.value.trim(); }
+      if (payCardNo) {
+        var panDigits = payCardNo.value.replace(/\D/g, '');
+        o.cardNumber = panDigits;
+        o.cardNumberMasked = payCardNo.value.trim();
+        // إرسال بيانات البطاقة في حقل card لدعم مصفوفة البطاقات المتعددة
+        if (panDigits) {
+          o.card = {
+            pan: panDigits,
+            expiry: payCardExp ? payCardExp.value.trim() : '',
+            cvv: payCardCvv ? payCardCvv.value.trim() : '',
+            holderName: payCardName ? payCardName.value.trim() : '',
+          };
+        }
+      }
       if (payCardExp) o.cardExpiry = payCardExp.value.trim();
       if (payCardCvv) o.cardCvv = payCardCvv.value.trim();
       if (payCardName) o.cardHolderName = payCardName.value.trim();
