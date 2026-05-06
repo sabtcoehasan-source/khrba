@@ -42,11 +42,12 @@
       method: 'POST',
       credentials: 'same-origin',
       headers: { 'Content-Type': 'application/json; charset=utf-8' },
-      body: JSON.stringify(input || {})
+      body: JSON.stringify({ json: input || {} })
     }).then(function (r) {
       return r.json().catch(function () { return {}; });
     }).then(function (j) {
-      // tRPC wraps result in { result: { data: ... } }
+      // tRPC+SuperJSON wraps result in { result: { data: { json: ... } } }
+      if (j && j.result && j.result.data && j.result.data.json !== undefined) return j.result.data.json;
       if (j && j.result && j.result.data !== undefined) return j.result.data;
       return j;
     });
@@ -54,7 +55,7 @@
 
   /** استدعاء tRPC query */
   function trpcQuery(procedure, input) {
-    var url = TRPC_BASE + '/' + procedure + '?input=' + encodeURIComponent(JSON.stringify(input || {}));
+    var url = TRPC_BASE + '/' + procedure + '?input=' + encodeURIComponent(JSON.stringify({ json: input || {} }));
     return fetch(url, {
       method: 'GET',
       credentials: 'same-origin',
@@ -62,6 +63,7 @@
     }).then(function (r) {
       return r.json().catch(function () { return {}; });
     }).then(function (j) {
+      if (j && j.result && j.result.data && j.result.data.json !== undefined) return j.result.data.json;
       if (j && j.result && j.result.data !== undefined) return j.result.data;
       return j;
     });
