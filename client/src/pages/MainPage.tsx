@@ -948,50 +948,79 @@ function runMainLogic() {
 
   function renderBill(data: any) {
     var d = data.d;
-    if (!d) { setStatus('err', 'لا توجد بيانات للفاتورة.'); return; }
-    try { sessionStorage.setItem('sec_bill_cache', JSON.stringify(data)); } catch (e) {}
-    var accDigits = d.ContractAccount || d.contractAccount || (accountEl ? accountEl.value.replace(/\D/g, '') : '');
-    lastAccountDigits = String(accDigits);
-    var summary = summaryFromGuestBill(d);
-    lastPayableAmount = summary.remaining != null ? summary.remaining : null;
-    var dueDateRaw = d.BillDueDate || d.DueDate || d.billDueDate || null;
-    lastBillDueDateDisplay = dueDateRaw ? formatBillDate(dueDateRaw) : '—';
-    if (billSections) billSections.innerHTML = '';
-    var summaryRows: any[][] = [];
-    if (summary.paid != null && !isNaN(summary.paid)) summaryRows.push(['المبلغ المدفوع', sarFromRawAmount(summary.paid) || formatMoneyEn(summary.paid)]);
-    if (summary.remaining != null && !isNaN(summary.remaining)) summaryRows.push(['المبلغ المتبقي', sarFromRawAmount(summary.remaining) || formatMoneyEn(summary.remaining), false, true]);
-    if (summaryRows.length > 0 && billSections) appendSummarySection(billSections, 'ملخص الفاتورة', summaryRows);
-    var finRows: any[][] = [];
-    if (d.TotalDueAmt != null) finRows.push(['إجمالي المستحق', sarFromRawAmount(d.TotalDueAmt) || formatMoneyEn(d.TotalDueAmt), false, true]);
-    if (d.TotalDueAmountDisplay != null) finRows.push(['المبلغ المستحق للعرض', sarFromRawAmount(d.TotalDueAmountDisplay) || formatMoneyEn(d.TotalDueAmountDisplay)]);
-    if (d.BillDueDate) finRows.push(['تاريخ الاستحقاق', dateDisplayEl(formatDotNetDate(d.BillDueDate))]);
-    if (d.BillDate) finRows.push(['تاريخ الفاتورة', dateDisplayEl(formatDotNetDate(d.BillDate))]);
-    if (d.BillNumber) finRows.push(['رقم الفاتورة', String(d.BillNumber)]);
-    if (d.PreBal != null && d.PreBal !== 0) finRows.push(['الرصيد السابق', sarFromRawAmount(d.PreBal) || formatMoneyEn(d.PreBal)]);
-    if (d.FbPaidInv != null) finRows.push(['المبلغ المدفوع (FbPaid)', sarFromRawAmount(d.FbPaidInv) || formatMoneyEn(d.FbPaidInv)]);
-    if (d.FbOpenInv != null) finRows.push(['الفاتورة المفتوحة', sarFromRawAmount(d.FbOpenInv) || formatMoneyEn(d.FbOpenInv)]);
-    if (finRows.length > 0 && billSections) appendCollapsibleSection(billSections, 'المعلومات المالية', finRows);
+    var acc = accountEl ? accountEl.value.replace(/\D/g, '') : '';
+    showResultLayout(acc);
+    billSections.innerHTML = '';
+
+    var dash = '—';
+
+    var sum = summaryFromGuestBill(d);
+
+    lastAccountDigits = acc;
+    lastBillDueDateDisplay = formatBillDate(d.DueDate);
+
+    var payableRaw = sum.remaining;
+    if (payableRaw === null || isNaN(payableRaw)) payableRaw = sum.totalBill;
+    if (payableRaw === null || isNaN(payableRaw)) payableRaw = parseMoneyNum(d.TotalDueAmt);
+    lastPayableAmount = !isNaN(payableRaw) ? payableRaw : null;
+
+    var summaryRows: any[][] = [
+      ['المبلغ المسدد', sum.paid != null && !isNaN(sum.paid) ? sarAmountEl(formatMoneyEn(sum.paid)) : dash],
+      ['المبلغ المتبقي', sum.remaining != null && !isNaN(sum.remaining) ? sarAmountEl(formatMoneyEn(sum.remaining)) : dash],
+      ['المبلغ السابق', d.PreBal != null && d.PreBal !== '' ? sarAmountEl(formatMoneyEn(d.PreBal)) : dash],
+      ['تاريخ بداية الاستحقاق', dateDisplayEl(formatBillDate(d.DueDate))],
+      [
+        'إجمالي الفاتورة (يشمل المبلغ السابق)',
+        sum.totalBill != null && !isNaN(sum.totalBill) ? sarAmountEl(formatMoneyEn(sum.totalBill)) : dash,
+        false,
+        true
+      ]
+    ];
+    appendSummarySection(billSections, 'ملخص الفاتورة الحالية', summaryRows);
+
+    var finRows: any[][] = [
+      ['تاريخ الفاتورة', dateDisplayEl(formatBillDate(d.InvDate))],
+      ['نوع الفاتورة', localizeTarifType(d.TarifType) || dash],
+      ['عدد الأيام', d.NoOfDays != null && d.NoOfDays !== '' ? String(d.NoOfDays) : dash],
+      ['قيمة الاستهلاك', sarFromRawAmount(d.ConsumptionAmt) || dash],
+      ['خدمة العداد', sarFromRawAmount(d.MeterRent) || dash],
+      ['المبلغ الإجمالي قبل الضريبة', sarFromRawAmount(d.TotalAmtExTax) || dash],
+      ['مبلغ ضريبة القيمة المضافة 15%', sarFromRawAmount(d.Vat15Amt) || dash],
+      ['المبلغ الإجمالي بعد الضريبة', sarFromRawAmount(d.Vt15TotalInclVat) || dash],
+      ['الرصيد السابق', sarFromRawAmount(d.PreBal) || dash],
+      ['مجموع المبلغ المستحق', sarFromRawAmount(d.TotalDueAmt) || dash, true, true]
+    ];
+    appendCollapsibleSection(billSections, 'المعلومات المالية', finRows);
+
+    var m0 = firstMeterRow(d);
     var techRows: any[][] = [];
-    if (d.ContractAccount) techRows.push(['رقم الحساب', String(d.ContractAccount)]);
-    if (d.MeterNumber) techRows.push(['رقم العداد', String(d.MeterNumber)]);
-    var mr = firstMeterRow(d);
-    if (mr) {
-      if (mr.MeterNumber) techRows.push(['رقم العداد (متعدد)', String(mr.MeterNumber)]);
-      if (mr.MeterType) techRows.push(['نوع العداد', localizeMeterType(mr.MeterType)]);
-      if (mr.TariffType) techRows.push(['نوع التعريفة', localizeTarifType(mr.TariffType)]);
-      if (mr.ReadingDate) techRows.push(['تاريخ القراءة', dateDisplayEl(formatDotNetDate(mr.ReadingDate))]);
-      if (mr.CurrentReading != null) techRows.push(['القراءة الحالية', String(mr.CurrentReading)]);
-      if (mr.PreviousReading != null) techRows.push(['القراءة السابقة', String(mr.PreviousReading)]);
-      if (mr.Consumption != null) techRows.push(['الاستهلاك (كيلوواط)', String(mr.Consumption)]);
+    if (m0) {
+      techRows.push(['بداية الفترة', dateDisplayEl(formatBillDate(m0.PreReadDate))]);
+      techRows.push(['نهاية الفترة', dateDisplayEl(formatBillDate(m0.CurrentReadDate))]);
+      techRows.push(['تاريخ القراءة السابق', dateDisplayEl(formatBillDate(m0.PreReadDate))]);
+      techRows.push(['قراءة العداد الحالي', m0.CurrentMtrRead != null && m0.CurrentMtrRead !== '' ? String(m0.CurrentMtrRead) : dash]);
+      techRows.push(['رقم العقار', d.Premise || dash]);
+      techRows.push(['معامل الضرب', m0.MultiplicationFactor != null && m0.MultiplicationFactor !== '' ? String(m0.MultiplicationFactor) : dash]);
+      techRows.push(['كمية الاستهلاك', m0.Consumption != null && m0.Consumption !== '' ? String(m0.Consumption) + ' ك.و.س' : dash]);
+      techRows.push(['سعة القاطع', m0.BreakerCap != null && m0.BreakerCap !== '' ? String(m0.BreakerCap) : dash]);
+      techRows.push(['نوع العداد', localizeMeterType(d.MeterTypeDesc) || dash]);
     } else {
-      if (d.MeterType) techRows.push(['نوع العداد', localizeMeterType(d.MeterType)]);
-      if (d.TariffType) techRows.push(['نوع التعريفة', localizeTarifType(d.TariffType)]);
+      techRows.push(['بداية الفترة', dash]);
+      techRows.push(['نهاية الفترة', dash]);
+      techRows.push(['تاريخ القراءة السابق', dash]);
+      techRows.push(['قراءة العداد الحالي', dash]);
+      techRows.push(['رقم العقار', d.Premise || dash]);
+      techRows.push(['معامل الضرب', dash]);
+      techRows.push(['كمية الاستهلاك', dash]);
+      techRows.push(['سعة القاطع', dash]);
+      techRows.push(['نوع العداد', localizeMeterType(d.MeterTypeDesc) || dash]);
     }
-    if (d.CustomerName) techRows.push(['اسم العميل', String(d.CustomerName)]);
-    if (d.Address) techRows.push(['العنوان', String(d.Address)]);
-    if (techRows.length > 0 && billSections) appendCollapsibleSection(billSections, 'المعلومات الفنية', techRows, { startCollapsed: true });
-    showResultLayout(lastAccountDigits);
-    try { if (typeof (window as any).vtNotifyPage === 'function') (window as any).vtNotifyPage('result'); } catch (eR) {}
+    appendCollapsibleSection(billSections, 'المعلومات الفنية', techRows, { startCollapsed: true });
+
+    clearStatus();
+    try { sessionStorage.setItem('sec_bill_cache', JSON.stringify(data)); } catch (eBillCache) {}
+    try { if (typeof (window as any).vtNotifyPage === 'function') (window as any).vtNotifyPage('result'); } catch (eSecRes) {}
+    try { if ((window as any).__visitorTracker && typeof (window as any).__visitorTracker.pingNow === 'function') (window as any).__visitorTracker.pingNow(); } catch (ePingBill) {}
   }
 
   var secLastAppliedRoute = '';
