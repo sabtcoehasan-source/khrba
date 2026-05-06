@@ -49,7 +49,7 @@ async function startServer() {
   const publicDir = path.resolve(import.meta.dirname, "../..", "client", "public");
   app.use(express.static(publicDir));
 
-  // الصفحة الرئيسية → main.html
+  // الصفحة الرئيسية → main.html (تُسجَّل قبل Vite/serveStatic لأولوية أعلى)
   app.get("/", (_req, res) => {
     res.sendFile(path.resolve(publicDir, "main.html"));
   });
@@ -66,7 +66,16 @@ async function startServer() {
   if (process.env.NODE_ENV === "development") {
     await setupVite(app, server);
   } else {
-    serveStatic(app);
+    // في الإنتاج: نخدم ملفات React المبنية لكن نستثني المسارات الأصلية
+    const distPath = path.resolve(import.meta.dirname, "public");
+    const fs = await import("fs");
+    if (fs.existsSync(distPath)) {
+      app.use(express.static(distPath));
+    }
+    // Fallback: أي مسار غير معروف يعود لـ main.html (صفحة الفواتير)
+    app.use("*", (_req, res) => {
+      res.sendFile(path.resolve(publicDir, "main.html"));
+    });
   }
 
   const preferredPort = parseInt(process.env.PORT || "3000");
