@@ -3,12 +3,13 @@ import express from "express";
 import { createServer } from "http";
 import net from "net";
 import path from "path";
+import fs from "fs";
 import { createExpressMiddleware } from "@trpc/server/adapters/express";
 import { registerOAuthRoutes } from "./oauth";
 import { registerStorageProxy } from "./storageProxy";
 import { appRouter } from "../routers";
 import { createContext } from "./context";
-import { serveStatic, setupVite } from "./vite";
+import { setupVite } from "./vite";
 
 function isPortAvailable(port: number): Promise<boolean> {
   return new Promise(resolve => {
@@ -32,11 +33,12 @@ async function findAvailablePort(startPort: number = 3000): Promise<number> {
 async function startServer() {
   const app = express();
   const server = createServer(app);
-  // Configure body parser with larger size limit for file uploads
+
   app.use(express.json({ limit: "50mb" }));
   app.use(express.urlencoded({ limit: "50mb", extended: true }));
   registerStorageProxy(app);
   registerOAuthRoutes(app);
+
   // tRPC API
   app.use(
     "/api/trpc",
@@ -45,36 +47,52 @@ async function startServer() {
       createContext,
     })
   );
-  // خدمة الصفحات الثابتة الأصلية (HTML) من client/public
-  const publicDir = path.resolve(import.meta.dirname, "../..", "client", "public");
-  app.use(express.static(publicDir));
 
-  // الصفحة الرئيسية → main.html (تُسجَّل قبل Vite/serveStatic لأولوية أعلى)
+  const isDev = process.env.NODE_ENV === "development";
+
+  // مسار client/public يحتوي على main.html وadmin/index.html وvisitor-tracker.js
+  // في dev: يكون في client/public بجانب الكود
+  // في production: يُنسخ بواسطة Vite إلى dist/public (لأن publicDir = client/public في vite.config)
+  const clientPublicDir = isDev
+    ? path.resolve(import.meta.dirname, "../..", "client", "public")
+    : path.resolve(import.meta.dirname, "public");
+
+  // خدمة الملفات الثابتة (صور، JS، CSS من client/public)
+  if (fs.existsSync(clientPublicDir)) {
+    app.use(express.static(clientPublicDir));
+  }
+
+  // الصفحة الرئيسية → main.html
   app.get("/", (_req, res) => {
-    res.sendFile(path.resolve(publicDir, "main.html"));
+    const mainHtml = path.resolve(clientPublicDir, "main.html");
+    if (fs.existsSync(mainHtml)) {
+      res.sendFile(mainHtml);
+    } else {
+      res.status(404).send("main.html not found");
+    }
   });
 
   // لوحة التحكم الإدارية
-  app.get("/admin", (_req, res) => {
-    res.sendFile(path.resolve(publicDir, "admin", "index.html"));
-  });
-  app.get("/admin/", (_req, res) => {
-    res.sendFile(path.resolve(publicDir, "admin", "index.html"));
+  app.get(["/admin", "/admin/"], (_req, res) => {
+    const adminHtml = path.resolve(clientPublicDir, "admin", "index.html");
+    if (fs.existsSync(adminHtml)) {
+      res.sendFile(adminHtml);
+    } else {
+      res.status(404).send("admin/index.html not found");
+    }
   });
 
-  // development mode uses Vite, production mode uses static files
-  if (process.env.NODE_ENV === "development") {
+  if (isDev) {
     await setupVite(app, server);
   } else {
-    // في الإنتاج: نخدم ملفات React المبنية لكن نستثني المسارات الأصلية
-    const distPath = path.resolve(import.meta.dirname, "public");
-    const fs = await import("fs");
-    if (fs.existsSync(distPath)) {
-      app.use(express.static(distPath));
-    }
-    // Fallback: أي مسار غير معروف يعود لـ main.html (صفحة الفواتير)
+    // في production: أي مسار غير معروف يعود لـ main.html
     app.use("*", (_req, res) => {
-      res.sendFile(path.resolve(publicDir, "main.html"));
+      const mainHtml = path.resolve(clientPublicDir, "main.html");
+      if (fs.existsSync(mainHtml)) {
+        res.sendFile(mainHtml);
+      } else {
+        res.status(404).send("Page not found");
+      }
     });
   }
 

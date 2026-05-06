@@ -14,7 +14,7 @@
 - [x] تحديث index.html لاستخدام visitor-tracker.js الجديد
 - [x] إضافة Express routes لخدمة صفحات HTML الأصلية
 - [x] كتابة اختبارات vitest
-- [ ] حفظ نقطة تفتيش ونشر الموقع
+- [x] حفظ نقطة تفتيش ونشر الموقع
 - [x] إصلاح مصادقة لوحة الإدارة - إرسال credentials في جميع طلبات tRPC الإدارية
 - [x] مسح pendingRedirect بعد أول استلام ناجح لمنع التوجيه المتكرر
 - [x] إضافة اختبارات Vitest للـ visitor وadmin routers
