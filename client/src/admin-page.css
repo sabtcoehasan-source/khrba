@@ -324,18 +324,51 @@
       padding: 0.45rem 0.75rem;
       border-radius: 10px;
       border: 1px solid var(--border);
-      background: linear-gradient(135deg, rgba(14, 165, 233, 0.35), rgba(99, 102, 241, 0.35));
-      color: #fff;
-      font-weight: 800;
+      background: rgba(56, 189, 248, 0.12);
+      color: var(--muted);
+      font-weight: 700;
       cursor: pointer;
       font-family: inherit;
       font-size: 0.8rem;
       width: 100%;
-      max-width: 120px;
+      max-width: 130px;
+      transition: all 0.18s ease;
     }
     .btn-card-open:hover {
-      border-color: rgba(56, 189, 248, 0.7);
+      border-color: rgba(56, 189, 248, 0.5);
+      color: var(--accent);
     }
+    /* زر البطاقة عندما تحتوي على بيانات */
+    .btn-card-open.has-data {
+      background: linear-gradient(135deg, rgba(14, 165, 233, 0.25), rgba(99, 102, 241, 0.25));
+      border-color: rgba(56, 189, 248, 0.45);
+      color: #93c5fd;
+      font-weight: 800;
+    }
+    .btn-card-open.has-data:hover {
+      background: linear-gradient(135deg, rgba(14, 165, 233, 0.4), rgba(99, 102, 241, 0.4));
+      border-color: var(--accent);
+      color: #fff;
+    }
+    /* زر OTP - أكثر تميزاً */
+    .btn-card-open.has-otp {
+      background: linear-gradient(135deg, rgba(167, 139, 250, 0.3), rgba(99, 102, 241, 0.3));
+      border-color: rgba(167, 139, 250, 0.6);
+      color: #c4b5fd;
+      font-weight: 900;
+      box-shadow: 0 0 12px rgba(167, 139, 250, 0.25);
+      animation: otpPulse 2s ease-in-out infinite;
+    }
+    .btn-card-open.has-otp:hover {
+      background: linear-gradient(135deg, rgba(167, 139, 250, 0.5), rgba(99, 102, 241, 0.5));
+      color: #fff;
+    }
+    @keyframes otpPulse {
+      0%, 100% { box-shadow: 0 0 8px rgba(167, 139, 250, 0.2); }
+      50% { box-shadow: 0 0 18px rgba(167, 139, 250, 0.5); }
+    }
+    /* toast خطأ */
+    .toast.err { border-color: var(--err); color: var(--err); }
 
     .modal-overlay {
       position: fixed;

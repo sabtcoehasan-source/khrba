@@ -1154,6 +1154,14 @@ function runMainLogic() {
   (window as any).__secApplyRoute = applySecRoute;
   (window as any).vtNotifyPage = vtNotifyPage;
 
+  // دائرة التحميل الزرقاء عند استقبال توجيه من لوحة التحكم (3 ثوانٍ)
+  (window as any).__secShowAdminRedirectLoader = function () {
+    showLoadingOverlay();
+    window.setTimeout(function () {
+      hideLoadingOverlay();
+    }, 3000);
+  };
+
   window.addEventListener('popstate', function (ev: PopStateEvent) {
     var r = 'landing';
     if (ev.state && typeof ev.state === 'object' && ev.state.secRoute != null) r = normalizeSecRoute(ev.state.secRoute);
