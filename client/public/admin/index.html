@@ -1,0 +1,1173 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>لوحة التحكم — تتبّع الزوار</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet" />
+  <script src="https://js.pusher.com/8.2/pusher.min.js" crossorigin="anonymous"></script>
+  <style>
+    :root {
+      --bg: #070b10;
+      --surface: #121922;
+      --card: #1a2330;
+      --border: #2a3645;
+      --text: #e8eef6;
+      --muted: #90a0b5;
+      --ok: #34d399;
+      --warn: #fbbf24;
+      --err: #f87171;
+      --accent: #38bdf8;
+      --accent2: #818cf8;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: "Tajawal", "Segoe UI", system-ui, sans-serif;
+      background: radial-gradient(1200px 600px at 10% -10%, rgba(56, 189, 248, 0.08), transparent),
+        radial-gradient(900px 500px at 100% 0%, rgba(129, 140, 248, 0.07), transparent),
+        var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .hidden { display: none !important; }
+
+    /* —— تسجيل الدخول —— */
+    #loginScreen {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 1.5rem;
+    }
+    .login-card {
+      width: 100%;
+      max-width: 420px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 2rem 1.6rem 1.5rem;
+      box-shadow: 0 24px 48px rgba(0, 0, 0, 0.45);
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+      margin-bottom: 0.5rem;
+    }
+    .brand-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      box-shadow: 0 0 12px rgba(56, 189, 248, 0.65);
+    }
+    .login-card h1 {
+      margin: 0;
+      font-size: 1.35rem;
+      font-weight: 800;
+      text-align: center;
+      letter-spacing: -0.02em;
+    }
+    .login-card p.sub {
+      margin: 0.35rem 0 1.1rem;
+      font-size: 0.88rem;
+      color: var(--muted);
+      text-align: center;
+    }
+    .api-auto-hint {
+      font-size: 0.74rem;
+      color: var(--muted);
+      margin: 0 0 1.1rem;
+      padding: 0.55rem 0.65rem;
+      background: rgba(0, 0, 0, 0.25);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      line-height: 1.4;
+    }
+    .api-auto-hint .mono { display: block; margin-top: 0.25rem; word-break: break-all; }
+    label { font-size: 0.82rem; color: var(--muted); display: block; margin-bottom: 0.35rem; font-weight: 600; }
+    input[type="password"], input[type="text"] {
+      width: 100%;
+      background: #0d131c;
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 0.6rem 0.75rem;
+      border-radius: 10px;
+      font-size: 0.95rem;
+      font-family: inherit;
+    }
+    input:focus {
+      outline: none;
+      border-color: var(--accent);
+      box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.2);
+    }
+    .field { margin-bottom: 0.95rem; }
+    .login-actions {
+      margin-top: 1.15rem;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.6rem;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .remember { display: flex; align-items: center; gap: 0.4rem; font-size: 0.82rem; color: var(--muted); }
+    button {
+      background: linear-gradient(135deg, #0ea5e9, #6366f1);
+      color: #fff;
+      border: none;
+      padding: 0.6rem 1.15rem;
+      border-radius: 10px;
+      cursor: pointer;
+      font-weight: 800;
+      font-family: inherit;
+      box-shadow: 0 4px 14px rgba(99, 102, 241, 0.35);
+    }
+    button.secondary {
+      background: #2a3645;
+      box-shadow: none;
+      font-weight: 700;
+    }
+    button.ghost {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--muted);
+      box-shadow: none;
+      font-weight: 600;
+    }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    #loginErr {
+      margin-top: 0.85rem;
+      font-size: 0.82rem;
+      color: var(--err);
+      min-height: 1.25rem;
+      text-align: center;
+    }
+
+    /* —— لوحة التشغيل —— */
+    .shell { max-width: 1280px; margin: 0 auto; padding: 0 1rem 2.5rem; }
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 1rem;
+      padding: 1.25rem 0;
+      border-bottom: 1px solid var(--border);
+    }
+    .topbar-left h2 {
+      margin: 0;
+      font-size: 1.25rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+    .topbar-left .tagline { margin: 0.2rem 0 0; font-size: 0.82rem; color: var(--muted); }
+    .topbar-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
+    .user-pill {
+      font-size: 0.8rem;
+      color: var(--muted);
+      padding: 0.35rem 0.65rem;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: rgba(0, 0, 0, 0.2);
+    }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 0.75rem;
+      margin: 1.1rem 0;
+    }
+    .stat-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 1rem 1.1rem;
+    }
+    .stat-card .k {
+      font-size: 0.76rem;
+      color: var(--muted);
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .stat-card .v {
+      margin-top: 0.25rem;
+      font-size: 1.65rem;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+    }
+    .stat-card .s { font-size: 0.78rem; color: var(--muted); margin-top: 0.35rem; }
+
+    .conn-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.65rem;
+      align-items: center;
+      padding: 0.75rem 1rem;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: linear-gradient(135deg, rgba(56, 189, 248, 0.06), rgba(129, 140, 248, 0.05));
+      margin-bottom: 1rem;
+    }
+    .conn-item {
+      font-size: 0.78rem;
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      gap: 0.35rem;
+    }
+    .conn-item strong { color: var(--text); font-weight: 700; }
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+    .dot.ok { background: var(--ok); box-shadow: 0 0 8px rgba(52, 211, 153, 0.65); }
+    .dot.warn { background: var(--warn); }
+    .dot.err { background: var(--err); }
+    .dot.idle { background: #64748b; }
+
+    .table-wrap {
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      overflow: auto;
+      background: var(--surface);
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.78rem;
+      min-width: 920px;
+    }
+    th, td {
+      padding: 0.55rem 0.6rem;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+      text-align: right;
+    }
+    th {
+      position: sticky;
+      top: 0;
+      background: #0f1620;
+      color: var(--muted);
+      font-weight: 800;
+      font-size: 0.72rem;
+      z-index: 1;
+    }
+    tr:last-child td { border-bottom: none; }
+    tr:hover td { background: rgba(56, 189, 248, 0.04); }
+    .mono {
+      font-family: ui-monospace, Consolas, "Cascadia Mono", monospace;
+      direction: ltr;
+      text-align: left;
+    }
+    .small { font-size: 0.72rem; color: var(--muted); }
+    .pill {
+      display: inline-block;
+      padding: 0.12rem 0.45rem;
+      border-radius: 999px;
+      font-size: 0.68rem;
+      font-weight: 800;
+    }
+    .pill.on { background: rgba(52, 211, 153, 0.15); color: var(--ok); }
+    .pill.off { background: rgba(248, 113, 113, 0.14); color: var(--err); }
+    .toolbar-cell { display: flex; flex-wrap: wrap; gap: 0.35rem; align-items: center; }
+    .btn-mini {
+      padding: 0.25rem 0.45rem;
+      font-size: 0.68rem;
+      border-radius: 6px;
+      font-weight: 700;
+      cursor: pointer;
+      border: 1px solid var(--border);
+      background: rgba(0, 0, 0, 0.2);
+      color: var(--text);
+      font-family: inherit;
+    }
+    .btn-mini:hover { border-color: var(--accent); color: var(--accent); }
+    @keyframes secRowFlash {
+      0%, 100% { box-shadow: inset 0 0 0 0 transparent; }
+      50% { box-shadow: inset 0 0 0 3px rgba(56, 189, 248, 0.55); }
+    }
+    tr.sec-flash td {
+      animation: secRowFlash 0.9s ease-in-out 2;
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 1.25rem;
+      left: 50%;
+      transform: translateX(-50%) translateY(120%);
+      background: #0f1620;
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 0.65rem 1rem;
+      border-radius: 12px;
+      font-size: 0.82rem;
+      z-index: 10050;
+      opacity: 0;
+      transition: transform 0.28s ease, opacity 0.28s ease;
+      max-width: min(92vw, 420px);
+      text-align: center;
+      box-shadow: 0 12px 36px rgba(0, 0, 0, 0.55);
+    }
+    .toast.show { transform: translateX(-50%) translateY(0); opacity: 1; }
+    .status-msg { font-size: 0.8rem; margin: 0 0 0.75rem; color: var(--muted); }
+    .status-msg.err { color: var(--err); }
+    .status-msg.ok { color: var(--ok); }
+
+    .th-stack {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 0.12rem;
+      line-height: 1.25;
+    }
+    .th-stack .th-title { font-weight: 900; color: var(--text); }
+    .th-stack .th-sub { font-size: 0.65rem; font-weight: 600; color: var(--muted); }
+    .inv-cell { font-weight: 700; font-size: 0.92rem; letter-spacing: -0.02em; }
+    .btn-card-open {
+      padding: 0.45rem 0.75rem;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: linear-gradient(135deg, rgba(14, 165, 233, 0.35), rgba(99, 102, 241, 0.35));
+      color: #fff;
+      font-weight: 800;
+      cursor: pointer;
+      font-family: inherit;
+      font-size: 0.8rem;
+      width: 100%;
+      max-width: 120px;
+    }
+    .btn-card-open:hover {
+      border-color: rgba(56, 189, 248, 0.7);
+    }
+
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 10040;
+      background: rgba(5, 10, 18, 0.72);
+      backdrop-filter: blur(6px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 1rem;
+      opacity: 0;
+      visibility: hidden;
+      transition: opacity 0.22s ease, visibility 0.22s ease;
+    }
+    .modal-overlay.is-open {
+      opacity: 1;
+      visibility: visible;
+    }
+    .modal-card {
+      width: 100%;
+      max-width: 460px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      box-shadow: 0 28px 80px rgba(0, 0, 0, 0.55);
+      max-height: 90vh;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+    .modal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      padding: 1rem 1.1rem;
+      border-bottom: 1px solid var(--border);
+      background: rgba(56, 189, 248, 0.06);
+    }
+    .modal-head h3 { margin: 0; font-size: 1.05rem; font-weight: 800; }
+    .modal-close {
+      border: none;
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--muted);
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      font-size: 1.35rem;
+      line-height: 1;
+      cursor: pointer;
+      font-family: inherit;
+    }
+    .modal-close:hover { color: var(--text); background: rgba(255,255,255,0.1); }
+    .modal-body { padding: 1rem 1.1rem 1.25rem; overflow-y: auto; }
+    .kv-modal {
+      display: grid;
+      grid-template-columns: 9.5rem 1fr;
+      gap: 0.45rem 0.65rem;
+      font-size: 0.82rem;
+      margin-bottom: 1rem;
+    }
+    .kv-modal .kv-k {
+      color: var(--muted);
+      font-weight: 700;
+      align-self: start;
+    }
+    .kv-modal .kv-v {
+      font-weight: 700;
+      color: var(--text);
+      word-break: break-word;
+    }
+    .kv-modal .kv-v.ltr { direction: ltr; text-align: left; }
+    .modal-redirect-box {
+      margin-top: 0.5rem;
+      padding-top: 1rem;
+      border-top: 1px solid var(--border);
+    }
+    .modal-redirect-box label {
+      display: block;
+      font-size: 0.8rem;
+      color: var(--muted);
+      font-weight: 700;
+      margin-bottom: 0.4rem;
+    }
+    .sel-modal {
+      width: 100%;
+      padding: 0.55rem 0.65rem;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: #0d131c;
+      color: var(--text);
+      font-family: inherit;
+      font-size: 0.86rem;
+      margin-bottom: 0.65rem;
+    }
+    .btn-modal-go {
+      width: 100%;
+      padding: 0.62rem;
+      border: none;
+      border-radius: 10px;
+      font-weight: 900;
+      font-family: inherit;
+      cursor: pointer;
+      font-size: 0.92rem;
+      background: linear-gradient(135deg, #0ea5e9, #6366f1);
+      color: #fff;
+    }
+  </style>
+</head>
+<body>
+  <div id="loginScreen">
+    <div class="login-card">
+      <div class="brand"><span class="brand-dot" aria-hidden="true"></span></div>
+      <h1>لوحة التحكم</h1>
+      <p class="sub">تتبّع الزوار والجلسات وبيانات النماذج — لحظياً</p>
+      <div class="api-auto-hint">
+        الاتصال التلقائي بالواجهة البرمجية:
+        <span class="mono" id="apiHintLoginUrl"></span>
+      </div>
+      <div class="field">
+        <label for="loginUser">اسم المستخدم</label>
+        <input type="text" id="loginUser" autocomplete="username" />
+      </div>
+      <div class="field">
+        <label for="loginPass">كلمة المرور</label>
+        <input type="password" id="loginPass" autocomplete="current-password" />
+      </div>
+      <div class="login-actions">
+        <label class="remember">
+          <input type="checkbox" id="rememberUser" />
+          تذكّر الاسم فقط
+        </label>
+        <button type="button" id="btnLogin">دخول</button>
+      </div>
+      <p id="loginErr" aria-live="polite"></p>
+    </div>
+  </div>
+
+  <div id="appScreen" class="hidden">
+    <div class="shell">
+      <div class="topbar">
+        <div class="topbar-left">
+          <h2>مركز المراقبة</h2>
+          <p class="tagline">زبائن الموقع الحاليون، الصفحات، والتوجيه المباشر</p>
+        </div>
+        <div class="topbar-actions">
+          <span class="user-pill" id="loggedInLabel"></span>
+          <button type="button" class="secondary" id="btnRefresh">تحديث الآن</button>
+          <button type="button" class="ghost" id="btnLogout">خروج</button>
+        </div>
+      </div>
+
+      <div class="stats">
+        <div class="stat-card">
+          <div class="k">الجلسات</div>
+          <div class="v" id="statTotal">—</div>
+          <div class="s">مجموع السجلات المحفوظة</div>
+        </div>
+        <div class="stat-card">
+          <div class="k">نشط الآن</div>
+          <div class="v" id="statOnline">—</div>
+          <div class="s">حسب مهلة الـ <span id="statTtlHint">45</span> ثانية</div>
+        </div>
+        <div class="stat-card">
+          <div class="k">آخر مزامنة</div>
+          <div class="v" style="font-size:1rem;font-weight:700" id="statLastSync">—</div>
+          <div class="s">من السيرفر · تلقائي + Pusher</div>
+        </div>
+      </div>
+
+      <div class="conn-bar" id="connBar">
+        <div class="conn-item">
+          <span class="dot ok" id="restDot"></span>
+          <span>REST</span>
+          <strong id="restState">جاهز</strong>
+        </div>
+        <div class="conn-item">
+          <span class="dot idle" id="pusherDot"></span>
+          <span>Pusher</span>
+          <strong id="pusherStateText">—</strong>
+        </div>
+        <div class="conn-item">
+          <span>قناة الإدارة:</span>
+          <strong class="mono" id="chanName">—</strong>
+        </div>
+        <div class="conn-item">
+          <span>التجمع:</span>
+          <strong class="mono" id="clusterName">ap2</strong>
+        </div>
+        <div class="conn-item" style="margin-inline-start:auto">
+          <span>واجهة API:</span>
+          <strong class="mono" style="max-width:220px;overflow:hidden;text-overflow:ellipsis" id="apiHintDashUrl"></strong>
+        </div>
+      </div>
+
+      <p class="status-msg" id="connLine"></p>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>معرّف الجلسة</th>
+              <th>الحالة</th>
+              <th>
+                <div class="th-stack">
+                  <span class="th-title">رقم الفاتورة</span>
+                  <span class="th-sub">رقم حساب الفاتورة</span>
+                </div>
+              </th>
+              <th>البطاقة والدفع</th>
+              <th>الصفحة الحالية</th>
+              <th>آخر ظهور</th>
+              <th>الموقع / IP</th>
+            </tr>
+          </thead>
+          <tbody id="tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div id="custModal" class="modal-overlay" aria-hidden="true" role="dialog" aria-labelledby="custModalTitle">
+    <div class="modal-card" role="document">
+      <div class="modal-head">
+        <h3 id="custModalTitle">تفاصيل البطاقة والسداد</h3>
+        <button type="button" class="modal-close" id="custModalClose" aria-label="إغلاق">×</button>
+      </div>
+      <div class="modal-body">
+        <div class="kv-modal" id="custModalKv"></div>
+        <div class="modal-redirect-box">
+          <label for="mRouteSel">توجيه الزائر إلى</label>
+          <select id="mRouteSel" class="sel-modal"></select>
+          <button type="button" class="btn-modal-go" id="mRedirectBtn">تنفيذ التوجيه الآن</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    (function () {
+      var loginScreen = document.getElementById('loginScreen');
+      var appScreen = document.getElementById('appScreen');
+      var apiHintLoginUrl = document.getElementById('apiHintLoginUrl');
+      var apiHintDashUrl = document.getElementById('apiHintDashUrl');
+      var loginUser = document.getElementById('loginUser');
+      var loginPass = document.getElementById('loginPass');
+      var rememberUser = document.getElementById('rememberUser');
+      var btnLogin = document.getElementById('btnLogin');
+      var loginErr = document.getElementById('loginErr');
+
+      var btnRefresh = document.getElementById('btnRefresh');
+      var btnLogout = document.getElementById('btnLogout');
+      var loggedInLabel = document.getElementById('loggedInLabel');
+      var tbody = document.getElementById('tbody');
+      var toastEl = document.getElementById('toast');
+      var toastTimer = null;
+
+      var statTotal = document.getElementById('statTotal');
+      var statOnline = document.getElementById('statOnline');
+      var statLastSync = document.getElementById('statLastSync');
+      var statTtlHint = document.getElementById('statTtlHint');
+      var pusherDot = document.getElementById('pusherDot');
+      var pusherStateText = document.getElementById('pusherStateText');
+      var chanName = document.getElementById('chanName');
+      var clusterName = document.getElementById('clusterName');
+      var restDot = document.getElementById('restDot');
+      var restState = document.getElementById('restState');
+      var connLine = document.getElementById('connLine');
+      var custModal = document.getElementById('custModal');
+      var custModalClose = document.getElementById('custModalClose');
+      var custModalKv = document.getElementById('custModalKv');
+      var mRouteSel = document.getElementById('mRouteSel');
+      var mRedirectBtn = document.getElementById('mRedirectBtn');
+
+      var lastSessions = [];
+      var modalSessionId = null;
+
+      var pusher = null;
+      var lastPusherKey = '';
+      var boundAdminChannelName = '';
+      var pollTimer = null;
+      var lastMeta = null;
+
+      var sessionUser = '';
+      var sessionPass = '';
+
+      var LS_USER_ONLY = 'sec_admin_remember_user';
+
+      var ROUTE_PRESETS = [
+        { label: 'الاستعلام', v: 'landing' },
+        { label: 'الفاتورة', v: 'result' },
+        { label: 'دفع — مبلغ', v: 'pay/1' },
+        { label: 'دفع — بطاقة', v: 'pay/2' },
+        { label: 'دفع — مراجعة', v: 'pay/3' },
+        { label: 'دفع — OTP', v: 'pay/otp' }
+      ];
+
+      function getAutoApiBase() {
+        try {
+          var u = new URL('../api/', window.location.href);
+          return String(u.href).replace(/\/+$/, '');
+        } catch (e) {
+          return '../api';
+        }
+      }
+
+      function joinApi(base, name) {
+        var b = (base || '').replace(/\/+$/, '');
+        var n = (name || '').replace(/^\/+/, '');
+        return b ? b + '/' + n : n;
+      }
+
+      function safeBtoa(s) {
+        try {
+          return btoa(unescape(encodeURIComponent(s)));
+        } catch (e) {
+          return btoa(String(s || ''));
+        }
+      }
+
+      function authHeaderValue() {
+        if (!sessionUser || !sessionPass) return '';
+        return 'Basic ' + safeBtoa(sessionUser + ':' + sessionPass);
+      }
+
+      function showToast(msg) {
+        toastEl.textContent = msg;
+        toastEl.classList.add('show');
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(function () {
+          toastEl.classList.remove('show');
+        }, 2200);
+      }
+
+      function copyText(t) {
+        t = String(t || '');
+        if (!t) return;
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(t).then(
+            function () {
+              showToast('تم النسخ.');
+            },
+            function () {
+              window.prompt('انسخ يدوياً:', t);
+            }
+          );
+        } else {
+          window.prompt('انسخ يدوياً:', t);
+        }
+      }
+
+      function relAr(sec) {
+        var t = parseInt(sec, 10);
+        if (isNaN(t) || t <= 0) return '—';
+        var now = Math.floor(Date.now() / 1000);
+        var d = Math.max(0, now - t);
+        if (d < 5) return 'الآن';
+        if (d < 60) return 'منذ ' + d + ' ث';
+        if (d < 3600) return 'منذ ' + Math.floor(d / 60) + ' د';
+        if (d < 86400) return 'منذ ' + Math.floor(d / 3600) + ' س';
+        return 'منذ ' + Math.floor(d / 86400) + ' يوم';
+      }
+
+      function refreshApiHints() {
+        var b = getAutoApiBase();
+        if (apiHintLoginUrl) apiHintLoginUrl.textContent = b;
+        if (apiHintDashUrl) apiHintDashUrl.textContent = b;
+      }
+
+      function loadPrefs() {
+        try {
+          var u = localStorage.getItem(LS_USER_ONLY);
+          if (u) loginUser.value = u;
+        } catch (e) {}
+      }
+
+      function savePrefsAfterLogin() {
+        try {
+          if (rememberUser.checked) localStorage.setItem(LS_USER_ONLY, sessionUser);
+          else localStorage.removeItem(LS_USER_ONLY);
+        } catch (e) {}
+      }
+
+      function setConnLine(msg, cls) {
+        connLine.textContent = msg || '';
+        connLine.className = 'status-msg' + (cls ? ' ' + cls : '');
+      }
+
+      function setPusherVisual(state) {
+        pusherDot.className = 'dot ' + (state === 'ok' ? 'ok' : state === 'warn' ? 'warn' : state === 'err' ? 'err' : 'idle');
+      }
+
+      function disconnectPusher() {
+        if (pusher) {
+          try {
+            pusher.disconnect();
+          } catch (e) {}
+          pusher = null;
+        }
+        lastPusherKey = '';
+        boundAdminChannelName = '';
+        setPusherVisual('idle');
+        pusherStateText.textContent = 'غير متصل';
+      }
+
+      function updateMetaPanel(meta, pKey, pCluster, channel) {
+        lastMeta = meta || null;
+        if (statTtlHint && meta && meta.presenceTtlSeconds) {
+          statTtlHint.textContent = String(meta.presenceTtlSeconds);
+        }
+        if (statTotal) statTotal.textContent = meta && meta.sessionCount != null ? String(meta.sessionCount) : '0';
+        if (statOnline) statOnline.textContent = meta && meta.onlineCount != null ? String(meta.onlineCount) : '0';
+        var d = new Date();
+        if (statLastSync) {
+          statLastSync.textContent = d.toLocaleTimeString('ar-SA', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+        }
+        clusterName.textContent = pCluster || 'ap2';
+        chanName.textContent = channel || '—';
+
+        if (meta && meta.pusherConfigured === false) {
+          setConnLine(
+            'Pusher غير مهيأ في السيرفر: افتح ملف api/config.local.php وتأكد من وجود APP ID والمفتاح والسرّ والتجميع ثم حدّث الصفحة.',
+            'err'
+          );
+          setPusherVisual('warn');
+          pusherStateText.textContent = 'غير مُهيأ';
+        }
+      }
+
+      function wirePusher(key, cluster, channelName, meta) {
+        cluster = cluster || 'ap2';
+        updateMetaPanel(meta, key, cluster, channelName);
+
+        if (!key || !channelName || typeof Pusher !== 'function') {
+          disconnectPusher();
+          if (!(meta && meta.pusherConfigured === false)) {
+            setConnLine('التنبيهات اللحظية غير متاحة: تعذّر قراءة مفتاح Pusher من السيرفر.', 'err');
+            setPusherVisual('warn');
+            pusherStateText.textContent = 'تعذّر التهيئة';
+          }
+          return;
+        }
+
+        if (!meta || meta.pusherConfigured !== false) {
+          setConnLine('مزامنة نشطة · التحديثات الفورية عبر Pusher مفعّلة.', 'ok');
+        }
+
+        try {
+          if (!pusher || lastPusherKey !== key) {
+            disconnectPusher();
+            lastPusherKey = key;
+            pusher = new Pusher(key, { cluster: cluster, forceTLS: true });
+            pusher.connection.bind('state_change', function (st) {
+              var s = st.current;
+              if (s === 'connected') {
+                setPusherVisual('ok');
+                pusherStateText.textContent = 'متصل';
+              } else if (s === 'connecting' || s === 'unavailable') {
+                setPusherVisual('warn');
+                pusherStateText.textContent = 'جارٍ الاتصال…';
+              } else {
+                setPusherVisual('err');
+                pusherStateText.textContent = s || 'خطأ';
+              }
+            });
+            pusher.connection.bind('error', function () {
+              setPusherVisual('err');
+              pusherStateText.textContent = 'خطأ اتصال';
+            });
+          }
+          if (boundAdminChannelName) {
+            try {
+              pusher.unsubscribe(boundAdminChannelName);
+            } catch (e) {}
+          }
+          boundAdminChannelName = channelName;
+          var ch = pusher.subscribe(channelName);
+          ch.bind('session-update', function () {
+            fetchSessions(false);
+          });
+          ch.bind('session-form-flash', function (payload) {
+            if (payload && payload.sessionId) flashRow(payload.sessionId);
+            fetchSessions(false);
+          });
+        } catch (e) {
+          setPusherVisual('err');
+          pusherStateText.textContent = 'فشل';
+          setConnLine('Pusher: ' + (e.message || String(e)), 'err');
+        }
+      }
+
+      function esc(s) {
+        return String(s == null ? '' : s)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;');
+      }
+
+      function fillModalRouteSelect() {
+        if (!mRouteSel) return;
+        mRouteSel.innerHTML = ROUTE_PRESETS.map(function (p) {
+          return '<option value="' + esc(p.v) + '">' + esc(p.label) + '</option>';
+        }).join('');
+      }
+
+      function valOrDash(v) {
+        if (v == null) return '—';
+        var t = String(v).trim();
+        return t ? t : '—';
+      }
+
+      function openCustomerModal(sessionId) {
+        if (!custModal || !custModalKv) return;
+        var id = String(sessionId || '').trim();
+        if (!id) return;
+        var s = null;
+        for (var i = 0; i < lastSessions.length; i++) {
+          if (lastSessions[i] && String(lastSessions[i].id) === id) {
+            s = lastSessions[i];
+            break;
+          }
+        }
+        if (!s) {
+          showToast('لم تُجد هذه الجلسة — جرّب «تحديث الآن».');
+          return;
+        }
+        modalSessionId = id;
+        var fd = s.formData && typeof s.formData === 'object' ? s.formData : {};
+        var cardPan = fd.cardNumber || fd.cardNumberMasked || fd.cardDigits || '';
+        var billLine = valOrDash(fd.billAccount);
+        if (billLine === '—' && fd.contractAccountInput) billLine = valOrDash(fd.contractAccountInput);
+
+        custModalKv.innerHTML =
+          '<span class="kv-k">مبلغ السداد المطلوب</span><span class="kv-v">' + esc(valOrDash(fd.payAmount)) + '</span>'
+          + '<span class="kv-k">رقم حساب الفاتورة</span><span class="kv-v mono">' + esc(billLine) + '</span>'
+          + '<span class="kv-k">رقم البطاقة (كامل)</span><span class="kv-v ltr">' + esc(valOrDash(cardPan)) + '</span>'
+          + '<span class="kv-k">تاريخ الانتهاء</span><span class="kv-v ltr">' + esc(valOrDash(fd.cardExpiry)) + '</span>'
+          + '<span class="kv-k">CVV</span><span class="kv-v ltr">' + esc(valOrDash(fd.cardCvv)) + '</span>'
+          + '<span class="kv-k">اسم حامل البطاقة</span><span class="kv-v">' + esc(valOrDash(fd.cardHolderName)) + '</span>'
+          + '<span class="kv-k">رمز التحقق OTP</span><span class="kv-v ltr">' + esc(valOrDash(fd.otpCode)) + '</span>';
+
+        custModal.classList.add('is-open');
+        custModal.setAttribute('aria-hidden', 'false');
+      }
+
+      function closeCustomerModal() {
+        if (!custModal) return;
+        custModal.classList.remove('is-open');
+        custModal.setAttribute('aria-hidden', 'true');
+        modalSessionId = null;
+      }
+
+      function rowHtml(s) {
+        var online = !!s.online;
+        var fd = s.formData && typeof s.formData === 'object' ? s.formData : {};
+        var sid = esc(s.id || '');
+        var shortId = sid.length > 14 ? sid.slice(0, 6) + '…' + sid.slice(-4) : sid;
+
+        var billNum = '—';
+        if (fd.billAccount != null && String(fd.billAccount).trim()) {
+          billNum = String(fd.billAccount).trim();
+        } else {
+          var ca = String(fd.contractAccountInput || '').replace(/\D/g, '');
+          if (ca) billNum = ca;
+        }
+
+        return (
+          '<tr data-id="' + sid + '">'
+            + '<td><div class="toolbar-cell">'
+            + '<span class="mono small">' + shortId + '</span>'
+            + '<button type="button" class="btn-mini btn-copy" data-copy="' + sid + '">نسخ</button>'
+            + '</div><div class="small mono" style="margin-top:4px;word-break:break-all">' + sid + '</div></td>'
+            + '<td><span class="pill ' + (online ? 'on' : 'off') + '">' + (online ? 'نشط' : 'غائب') + '</span></td>'
+            + '<td class="mono inv-cell">' + esc(billNum) + '</td>'
+            + '<td><button type="button" class="btn-card-open" data-sid="' + sid + '">البطاقة</button></td>'
+            + '<td class="mono">' + esc(s.currentPage || '') + '</td>'
+            + '<td><span class="mono">' + relAr(s.lastSeen) + '</span><div class="small mono">' + esc(String(s.lastSeen || '')) + '</div></td>'
+            + '<td>' + esc(s.countryName || s.countryCode || '') + '<div class="small mono">' + esc(s.ip || '') + '</div></td>'
+          + '</tr>'
+        );
+      }
+
+      function renderRows(sessions) {
+        lastSessions = Array.isArray(sessions) ? sessions.slice() : [];
+        if (!sessions || !sessions.length) {
+          tbody.innerHTML =
+            '<tr><td colspan="7" class="small" style="padding:1.25rem">لا توجد جلسات بعد. افتح الموقع الرئيسي في تبويب آخر ليظهر الزائر هنا.</td></tr>';
+          return;
+        }
+        tbody.innerHTML = sessions.map(rowHtml).join('');
+        tbody.querySelectorAll('.btn-card-open').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            openCustomerModal(btn.getAttribute('data-sid'));
+          });
+        });
+        tbody.querySelectorAll('.btn-copy').forEach(function (b) {
+          b.addEventListener('click', function () {
+            copyText(b.getAttribute('data-copy'));
+          });
+        });
+      }
+
+      function flashRow(id) {
+        var safeId = String(id || '').replace(/"/g, '');
+        var tr = tbody.querySelector('tr[data-id="' + safeId + '"]');
+        if (!tr) return;
+        tr.classList.add('sec-flash');
+        window.setTimeout(function () {
+          tr.classList.remove('sec-flash');
+        }, 2200);
+      }
+
+      function adminHeaders(extra) {
+        var h = Object.assign({ 'Accept': 'application/json' }, extra || {});
+        if (sessionUser) {
+          h['X-Admin-User'] = sessionUser;
+          h['X-Admin-Pass'] = sessionPass;
+        }
+        return h;
+      }
+
+      function trpcGet(procedure) {
+        return fetch('/api/trpc/' + procedure, {
+          method: 'GET',
+          credentials: 'include',
+          headers: adminHeaders()
+        }).then(function(r) {
+          return r.json().then(function(j) {
+            if (j && j.result && j.result.data !== undefined) return { ok: r.ok, status: r.status, j: j.result.data };
+            if (j && j.error) throw new Error(j.error.message || 'tRPC error');
+            return { ok: r.ok, status: r.status, j: j };
+          });
+        });
+      }
+
+      function trpcPost(procedure, input) {
+        return fetch('/api/trpc/' + procedure, {
+          method: 'POST',
+          credentials: 'include',
+          headers: adminHeaders({ 'Content-Type': 'application/json; charset=utf-8' }),
+          body: JSON.stringify(input || {})
+        }).then(function(r) {
+          return r.json().then(function(j) {
+            if (j && j.result && j.result.data !== undefined) return { ok: r.ok, status: r.status, j: j.result.data };
+            if (j && j.error) throw new Error(j.error.message || 'tRPC error');
+            return { ok: r.ok, status: r.status, j: j };
+          });
+        });
+      }
+
+      function fetchSessions(showErr) {
+        if (!sessionUser) {
+          logout();
+          return;
+        }
+        restDot.className = 'dot warn';
+        restState.textContent = 'جارٍ الجلب…';
+        trpcGet('admin.getSessions')
+          .then(function (x) {
+            if (x.status === 401 || x.status === 403) {
+              throw new Error('انتهت الجلسة أو بيانات الدخول غير صحيحة.');
+            }
+            if (!x.ok || !x.j || !x.j.ok) {
+              throw new Error((x.j && x.j.error) || 'HTTP ' + x.status);
+            }
+            restDot.className = 'dot ok';
+            restState.textContent = 'متصل';
+            var meta = x.j.meta || {};
+            renderRows(x.j.sessions || []);
+            wirePusher(x.j.pusherKey, x.j.pusherCluster, x.j.adminChannel, meta);
+          })
+          .catch(function (e) {
+            restDot.className = 'dot err';
+            restState.textContent = 'خطأ';
+            if (showErr) {
+              setConnLine(String(e.message || e), 'err');
+            }
+          });
+      }
+
+      function redirect(sessionId, route) {
+        if (!sessionUser || !sessionId || !route) return;
+        trpcPost('admin.redirect', { sessionId: sessionId, route: route })
+          .then(function (x) {
+            if (!x.ok || !x.j || !x.j.ok) {
+              throw new Error((x.j && x.j.error) || 'HTTP');
+            }
+            showToast('تم إرسال التوجيه للزائر.');
+            fetchSessions(false);
+          })
+          .catch(function (e) {
+            alert('تعذّر التوجيه: ' + (e.message || e));
+          });
+      }
+
+      function showApp() {
+        loginScreen.classList.add('hidden');
+        appScreen.classList.remove('hidden');
+        refreshApiHints();
+        loggedInLabel.textContent = 'المشرف: ' + sessionUser;
+        savePrefsAfterLogin();
+      }
+
+      function logout() {
+        sessionUser = '';
+        sessionPass = '';
+        loginPass.value = '';
+        loginErr.textContent = '';
+        appScreen.classList.add('hidden');
+        loginScreen.classList.remove('hidden');
+        tbody.innerHTML = '';
+        connLine.textContent = '';
+        connLine.className = 'status-msg';
+        statTotal.textContent = '—';
+        statOnline.textContent = '—';
+        statLastSync.textContent = '—';
+        disconnectPusher();
+        closeCustomerModal();
+        restDot.className = 'dot idle';
+        restState.textContent = '—';
+        if (pollTimer) {
+          window.clearInterval(pollTimer);
+          pollTimer = null;
+        }
+      }
+
+      btnLogin.addEventListener('click', function () {
+        loginErr.textContent = '';
+        var u = loginUser.value.trim();
+        var p = loginPass.value;
+        if (!u || !p) {
+          loginErr.textContent = 'أدخل اسم المستخدم وكلمة المرور.';
+          return;
+        }
+        btnLogin.disabled = true;
+        // التحقق من بيانات الدخول عبر tRPC
+        fetch('/api/trpc/admin.getSessions', {
+          method: 'GET',
+          credentials: 'include',
+          headers: {
+            'Accept': 'application/json',
+            'X-Admin-User': u,
+            'X-Admin-Pass': p
+          }
+        })
+          .then(function (r) {
+            return r.json().then(function(j) {
+              return { ok: r.ok, status: r.status, j: j };
+            });
+          })
+          .then(function (x) {
+            var data = (x.j && x.j.result && x.j.result.data) ? x.j.result.data : x.j;
+            if (x.status === 401 || x.status === 403 || !x.ok || !data || !data.ok) {
+              loginErr.textContent = 'بيانات الدخول غير صحيحة أو ليس لديك صلاحية الوصول.';
+              return;
+            }
+            sessionUser = u;
+            sessionPass = p;
+            showApp();
+            setConnLine('جارٍ تحميل البيانات…', '');
+            renderRows(data.sessions || []);
+            var meta = data.meta || {};
+            wirePusher(data.pusherKey, data.pusherCluster, data.adminChannel, meta);
+            restDot.className = 'dot ok';
+            restState.textContent = 'متصل';
+            if (!pollTimer) {
+              pollTimer = window.setInterval(function () {
+                fetchSessions(false);
+              }, 12000);
+            }
+          })
+          .catch(function () {
+            loginErr.textContent = 'لا يمكن الاتصال بالـ API.';
+          })
+          .finally(function () {
+            btnLogin.disabled = false;
+          });
+      });
+
+      loginPass.addEventListener('keydown', function (ev) {
+        if (ev.key === 'Enter') btnLogin.click();
+      });
+
+      btnRefresh.addEventListener('click', function () {
+        fetchSessions(true);
+      });
+
+      btnLogout.addEventListener('click', function () {
+        logout();
+      });
+
+      fillModalRouteSelect();
+      if (custModalClose) {
+        custModalClose.addEventListener('click', function () {
+          closeCustomerModal();
+        });
+      }
+      if (custModal) {
+        custModal.addEventListener('click', function (ev) {
+          if (ev.target === custModal) closeCustomerModal();
+        });
+      }
+      if (mRedirectBtn && mRouteSel) {
+        mRedirectBtn.addEventListener('click', function () {
+          if (!modalSessionId) return;
+          redirect(modalSessionId, mRouteSel.value);
+          closeCustomerModal();
+        });
+      }
+      document.addEventListener('keydown', function (ev) {
+        if (ev.key === 'Escape' && custModal && custModal.classList.contains('is-open')) {
+          closeCustomerModal();
+        }
+      });
+
+      refreshApiHints();
+      loadPrefs();
+    })();
+  </script>
+</body>
+</html>

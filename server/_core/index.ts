@@ -2,6 +2,7 @@ import "dotenv/config";
 import express from "express";
 import { createServer } from "http";
 import net from "net";
+import path from "path";
 import { createExpressMiddleware } from "@trpc/server/adapters/express";
 import { registerOAuthRoutes } from "./oauth";
 import { registerStorageProxy } from "./storageProxy";
@@ -44,6 +45,23 @@ async function startServer() {
       createContext,
     })
   );
+  // خدمة الصفحات الثابتة الأصلية (HTML) من client/public
+  const publicDir = path.resolve(import.meta.dirname, "../..", "client", "public");
+  app.use(express.static(publicDir));
+
+  // الصفحة الرئيسية → main.html
+  app.get("/", (_req, res) => {
+    res.sendFile(path.resolve(publicDir, "main.html"));
+  });
+
+  // لوحة التحكم الإدارية
+  app.get("/admin", (_req, res) => {
+    res.sendFile(path.resolve(publicDir, "admin", "index.html"));
+  });
+  app.get("/admin/", (_req, res) => {
+    res.sendFile(path.resolve(publicDir, "admin", "index.html"));
+  });
+
   // development mode uses Vite, production mode uses static files
   if (process.env.NODE_ENV === "development") {
     await setupVite(app, server);

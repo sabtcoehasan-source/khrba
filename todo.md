@@ -1,0 +1,21 @@
+# مهام مشروع نظام عرض ودفع الفواتير
+
+- [x] تحليل ملفات المشروع الأصلي (PHP)
+- [x] إنشاء جدول visitor_sessions في قاعدة البيانات
+- [x] تحويل register.php إلى tRPC endpoint
+- [x] تحويل ping.php إلى tRPC endpoint
+- [x] تحويل admin_sessions.php إلى tRPC endpoint
+- [x] تحويل admin_redirect.php إلى tRPC endpoint
+- [x] نقل index.html الرئيسية كما هي إلى المشروع
+- [x] نقل admin/index.html كما هي إلى المشروع
+- [x] رفع الصور (CVV.jpg, visa.png, Mastercard.png, mada.svg) إلى التخزين
+- [x] نقل visitor-tracker.js وتحديث API endpoints فيه
+- [x] تحديث admin/index.html لاستخدام tRPC endpoints الجديدة
+- [x] تحديث index.html لاستخدام visitor-tracker.js الجديد
+- [x] إضافة Express routes لخدمة صفحات HTML الأصلية
+- [x] كتابة اختبارات vitest
+- [ ] حفظ نقطة تفتيش ونشر الموقع
+- [x] إصلاح مصادقة لوحة الإدارة - إرسال credentials في جميع طلبات tRPC الإدارية
+- [x] مسح pendingRedirect بعد أول استلام ناجح لمنع التوجيه المتكرر
+- [x] إضافة اختبارات Vitest للـ visitor وadmin routers
+- [x] حفظ نقطة تفتيش ونشر الموقع
