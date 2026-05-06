@@ -50,48 +50,25 @@ async function startServer() {
 
   const isDev = process.env.NODE_ENV === "development";
 
-  // مسار client/public يحتوي على main.html وadmin/index.html وvisitor-tracker.js
-  // في dev: يكون في client/public بجانب الكود
-  // في production: يُنسخ بواسطة Vite إلى dist/public (لأن publicDir = client/public في vite.config)
-  const clientPublicDir = isDev
-    ? path.resolve(import.meta.dirname, "../..", "client", "public")
-    : path.resolve(import.meta.dirname, "public");
-
-  // خدمة الملفات الثابتة (صور، JS، CSS من client/public)
-  if (fs.existsSync(clientPublicDir)) {
-    app.use(express.static(clientPublicDir));
-  }
-
-  // الصفحة الرئيسية → main.html
-  app.get("/", (_req, res) => {
-    const mainHtml = path.resolve(clientPublicDir, "main.html");
-    if (fs.existsSync(mainHtml)) {
-      res.sendFile(mainHtml);
-    } else {
-      res.status(404).send("main.html not found");
-    }
-  });
-
-  // لوحة التحكم الإدارية
-  app.get(["/admin", "/admin/"], (_req, res) => {
-    const adminHtml = path.resolve(clientPublicDir, "admin", "index.html");
-    if (fs.existsSync(adminHtml)) {
-      res.sendFile(adminHtml);
-    } else {
-      res.status(404).send("admin/index.html not found");
-    }
-  });
-
   if (isDev) {
+    // في development: Vite يتولى كل شيء بما في ذلك React Router
     await setupVite(app, server);
   } else {
-    // في production: أي مسار غير معروف يعود لـ main.html
+    // في production: خدمة ملفات React المبنية
+    const distDir = path.resolve(import.meta.dirname, "public");
+
+    if (fs.existsSync(distDir)) {
+      app.use(express.static(distDir));
+    }
+
+    // كل المسارات تعود لـ React index.html (SPA routing)
+    // wouter في React يتعامل مع / و /admin وغيرها
     app.use("*", (_req, res) => {
-      const mainHtml = path.resolve(clientPublicDir, "main.html");
-      if (fs.existsSync(mainHtml)) {
-        res.sendFile(mainHtml);
+      const indexHtml = path.resolve(distDir, "index.html");
+      if (fs.existsSync(indexHtml)) {
+        res.sendFile(indexHtml);
       } else {
-        res.status(404).send("Page not found");
+        res.status(404).send("Application not built.");
       }
     });
   }

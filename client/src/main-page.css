@@ -1,0 +1,1483 @@
+    :root {
+      --page-bg: #ffffff;
+      --title: #16233f;
+      --subtitle: #6b7c93;
+      --field-bg: #eef1f5;
+      --field-text: #16233f;
+      --placeholder: rgba(22, 35, 63, 0.38);
+      --btn-blue: #0063b1;
+      --btn-blue-hover: #005091;
+      --card-border: #e8ecf1;
+      --muted: #6b7c93;
+      --accent-result: #0063b1;
+      --bill-row-accent: #66799e;
+      --radius-field: 16px;
+      --radius-btn: 10px;
+      --input-pill: 28px;
+      --input-border-focus: #2b6cb0;
+      --input-glow: 0 0 0 3px rgba(66, 153, 225, 0.22), 0 0 14px rgba(66, 153, 225, 0.45);
+      /* تواريخ صفحة المراجعة فقط — رمادي مزرق يطابق المرجع: 2026 ,Apr 28 */
+      --review-date-color: #6a7f95;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0 !important;
+      min-height: 100vh !important;
+      font-family: "Tajawal", system-ui, sans-serif !important;
+      background: var(--page-bg) !important;
+      color: var(--title) !important;
+      line-height: 1.65 !important;
+    }
+    .wrap {
+      max-width: 560px;
+      margin: 0 auto;
+      padding: 2.75rem 1.5rem 3rem;
+    }
+    header {
+      text-align: center;
+      margin-bottom: 2.25rem;
+    }
+    header h1 {
+      margin: 0 0 0.65rem;
+      font-size: 1.75rem;
+      font-weight: 800;
+      color: var(--title);
+      letter-spacing: -0.02em;
+    }
+    header p {
+      margin: 0;
+      color: var(--subtitle);
+      font-size: 1rem;
+      font-weight: 400;
+      max-width: 26rem;
+      margin-inline: auto;
+    }
+    .card {
+      background: var(--page-bg);
+      border-radius: 0;
+      padding: 0;
+      border: none;
+      margin-bottom: 1.5rem;
+    }
+    .card.form-card { margin-bottom: 0; }
+    .card.form-card.hidden { display: none !important; }
+    #resultView {
+      margin-top: 0.5rem;
+      padding-bottom: 0;
+    }
+    #resultView.hidden { display: none !important; }
+    /* نتيجة الفاتورة ومسار الدفع: كلاهما «صفحة» كاملة منفصلة عن الاستعلام */
+    #resultView:not(.hidden) {
+      display: flex;
+      flex-direction: column;
+      min-height: calc(100dvh - 5.5rem);
+      box-sizing: border-box;
+    }
+    #resultView:not(.hidden) .resultView-main {
+      flex: 1 1 auto;
+    }
+    #paymentFlow:not(.hidden) {
+      display: block;
+      min-height: calc(100dvh - 5.5rem);
+      box-sizing: border-box;
+    }
+    /* محتوى الفاتورة — مسافة سفلية حتى لا يختبئ تحت التذييل الثابت */
+    .resultView-main {
+      padding-bottom: calc(7.75rem + env(safe-area-inset-bottom, 0px));
+    }
+    /* تذييل ثابت: زر الدفع يبقى ظاهراً مع التمرير */
+    .resultView-footer {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      z-index: 1000;
+      background: #ffffff;
+      border-top: 1px solid var(--card-border);
+      padding: 0.65rem 1.5rem calc(0.65rem + env(safe-area-inset-bottom, 0px));
+      box-shadow: 0 -10px 32px rgba(22, 35, 63, 0.1);
+    }
+    .resultView-footer-inner {
+      max-width: 560px;
+      margin-inline: auto;
+      width: 100%;
+    }
+    .resultView-footer .btn-pay {
+      margin-top: 0;
+      margin-bottom: 0.35rem;
+      border-radius: 22px;
+    }
+    .resultView-footer .link-new {
+      margin-top: 0;
+      margin-bottom: 0;
+      padding: 0.25rem 0 0;
+    }
+    .result-kicker {
+      text-align: center;
+      margin: 0 0 0.35rem;
+      font-size: 0.95rem;
+      color: var(--subtitle);
+      font-weight: 800;
+    }
+    .result-account {
+      text-align: center;
+      margin: 0 0 2rem;
+      font-size: 2.35rem;
+      font-weight: 800;
+      color: var(--title);
+      letter-spacing: -0.02em;
+      line-height: 1.2;
+    }
+    .bill-section {
+      margin-bottom: 1.75rem;
+      background: #fff;
+    }
+    .bill-section--summary {
+      border-inline-start: 4px solid var(--btn-blue);
+      padding-inline-start: 1rem;
+    }
+    .bill-section-title {
+      margin: 0;
+      font-size: 1.05rem;
+      font-weight: 800;
+      color: var(--title);
+      text-align: right;
+    }
+    /* شريط العنوان بالكامل زر: من بداية العنوان حتى +/− */
+    .bill-section-head--toggle {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      margin: 0 0 0.35rem;
+      padding: 0.65rem 0.35rem;
+      border: none;
+      border-radius: 10px;
+      background: transparent;
+      cursor: pointer;
+      font: inherit;
+      color: inherit;
+      text-align: right;
+      box-sizing: border-box;
+    }
+    .bill-section-head--toggle:hover {
+      background: rgba(0, 99, 177, 0.07);
+    }
+    .bill-section-head--toggle:focus-visible {
+      outline: 2px solid var(--btn-blue);
+      outline-offset: 2px;
+    }
+    .bill-section-head--toggle .bill-section-title {
+      flex: 1;
+      margin: 0;
+      pointer-events: none;
+    }
+    .bill-collapse-icon {
+      width: 30px;
+      height: 30px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border: none;
+      border-radius: 6px;
+      background: #e8f2fb;
+      color: var(--btn-blue);
+      font-size: 1.15rem;
+      font-weight: 700;
+      line-height: 1;
+      flex-shrink: 0;
+      pointer-events: none;
+    }
+    .bill-section-head--toggle:hover .bill-collapse-icon {
+      background: #d4e8f7;
+    }
+    .bill-rows { border-top: 1px solid #eef1f5; }
+    .bill-section--summary .bill-rows { border-top: none; }
+    /* صفوف الفاتورة ذات المبالغ — لون موحّد */
+    .bill-section--summary .kv span:first-child,
+    .bill-section--summary .kv span:last-child,
+    .bill-section--financial .kv span:first-child,
+    .bill-section--financial .kv span:last-child,
+    .bill-section--technical .kv span:first-child,
+    .bill-section--technical .kv span:last-child {
+      color: var(--bill-row-accent);
+    }
+    .bill-section--summary .amount-sec,
+    .bill-section--financial .amount-sec {
+      color: var(--bill-row-accent);
+    }
+    .bill-section--summary .kv.kv--total span:first-child,
+    .bill-section--summary .kv.kv--total span:last-child,
+    .bill-section--financial .kv.kv--total span:first-child,
+    .bill-section--financial .kv.kv--total span:last-child {
+      color: var(--bill-row-accent);
+    }
+    .bill-section--summary .kv.kv--total .amount-sec,
+    .bill-section--financial .kv.kv--total .amount-sec {
+      color: var(--bill-row-accent);
+    }
+    /* مبلغ إجمالي الفاتورة / مجموع المستحق — أسود حقيقي (#000) بحجم أكبر؛ العناوين تبقى بلون الصفوف */
+    .bill-section .kv.kv--amount-em span:first-child {
+      color: var(--bill-row-accent);
+      font-weight: 600;
+      font-size: inherit;
+    }
+    .bill-section .kv.kv--amount-em span:last-child {
+      color: #000000;
+    }
+    .bill-section .kv.kv--amount-em .amount-sec,
+    .bill-section .kv.kv--amount-em .amount-sec__sym,
+    .bill-section .kv.kv--amount-em .amount-sec__num {
+      color: #000000 !important;
+    }
+    .bill-section .kv.kv--amount-em .amount-sec {
+      font-weight: 800;
+      font-size: 1.28em;
+    }
+    .bill-section .kv.kv--amount-em .amount-sec__sym.icon-saudi_riyal_bold_new {
+      font-size: 1.05em;
+    }
+    .bill-section .kv.kv--amount-em .amount-sec__num {
+      font-weight: 800;
+      font-size: 1em;
+    }
+    .value-ltr {
+      direction: ltr;
+      unicode-bidi: isolate;
+      display: inline-block;
+      text-align: left;
+    }
+    .value-ltr--date {
+      color: var(--bill-row-accent);
+      font-weight: 400;
+    }
+    .kv {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 1rem;
+      padding: 0.85rem 0;
+      border-bottom: 1px solid #eef1f5;
+      font-size: 0.98rem;
+    }
+    .kv:last-child { border-bottom: none; }
+    .kv span:first-child {
+      color: var(--title);
+      font-weight: 600;
+      text-align: right;
+      flex: 1;
+    }
+    .kv span:last-child {
+      text-align: left;
+      font-weight: 500;
+      color: var(--title);
+      word-break: break-word;
+      flex: 1;
+    }
+    [dir="rtl"] .kv span:last-child { text-align: left; }
+    /* رمز الريال السعودي الرسمي عبر خط Saudi Riyal Font (لا يُكتَب «ريال» كنص) */
+    .amount-sec {
+      display: inline-flex;
+      align-items: baseline;
+      flex-direction: row;
+      direction: ltr;
+      gap: 0.22em;
+      font-weight: 700;
+      color: #00205b;
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+    }
+    .amount-sec__sym {
+      display: inline-block;
+      line-height: 1;
+      vertical-align: -0.1em;
+    }
+    .amount-sec__sym.icon-saudi_riyal_bold_new {
+      font-size: 1.14em;
+    }
+    .amount-sec__num {
+      font-weight: 700;
+    }
+    .kv.kv--total .amount-sec {
+      color: var(--btn-blue);
+    }
+    .kv.kv--total span:first-child,
+    .kv.kv--total span:last-child {
+      font-weight: 800;
+      font-size: 1.02rem;
+      color: var(--btn-blue);
+    }
+    .link-new {
+      display: block;
+      text-align: center;
+      margin-top: 1.25rem;
+      font-size: 0.9rem;
+      color: var(--btn-blue);
+      cursor: pointer;
+      text-decoration: underline;
+      background: none;
+      border: none;
+      font-family: inherit;
+      width: 100%;
+    }
+    .link-new:hover { color: var(--btn-blue-hover); }
+    .btn-pay {
+      display: block;
+      width: 100%;
+      text-align: center;
+      padding: 0.95rem 1.15rem;
+      margin-top: 1.75rem;
+      margin-bottom: 0.35rem;
+      background: var(--btn-blue);
+      color: #ffffff !important;
+      font-weight: 700;
+      font-size: 1.08rem;
+      border-radius: var(--radius-btn);
+      text-decoration: none;
+      font-family: inherit;
+      border: 2px solid #ffffff;
+      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.35);
+      transition: background 0.2s ease, transform 0.15s ease;
+    }
+    .btn-pay:hover {
+      background: var(--btn-blue-hover);
+      transform: translateY(-1px);
+    }
+    button.btn-pay {
+      border: 2px solid #ffffff;
+      box-sizing: border-box;
+      cursor: pointer;
+    }
+    /* معالج الدفع — خطوتان */
+    #paymentFlow.hidden {
+      display: none !important;
+    }
+    .payment-flow {
+      margin-top: 0.5rem;
+      padding-bottom: 0;
+    }
+    .pay-panel:not(.pay-panel--card):not(.pay-panel--review):not(.pay-panel--otp) {
+      padding-bottom: 2rem;
+    }
+    /* شريط خطوات الدفع — شكل حبة واحدة، RTL، مكتمل = صح داخل الدائرة */
+    .pay-stepper {
+      margin-bottom: 1.75rem;
+      direction: rtl;
+      max-width: 560px;
+      margin-inline: auto;
+    }
+    .pay-stepper-rail {
+      display: flex;
+      flex-direction: row;
+      align-items: stretch;
+      gap: 0.12rem;
+      background: #e4eaf2;
+      border-radius: 999px;
+      padding: 0.22rem;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.65);
+    }
+    .pay-step-item {
+      flex: 1;
+      display: flex;
+      flex-direction: row;
+      align-items: center;
+      justify-content: center;
+      gap: 0.32rem;
+      min-width: 0;
+      padding: 0.42rem 0.35rem;
+      border-radius: 999px;
+      font-size: 0.68rem;
+      font-weight: 600;
+      color: #7a8899;
+      transition: background 0.22s ease, color 0.22s ease;
+    }
+    .pay-step-bubble {
+      width: 1.38rem;
+      height: 1.38rem;
+      border-radius: 50%;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      background: #cfd8e4;
+      color: #4a5a6e;
+      font-size: 0.65rem;
+      font-weight: 800;
+      line-height: 1;
+      transition: background 0.22s ease, color 0.22s ease;
+    }
+    .pay-step-title {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 5.8rem;
+    }
+    @media (min-width: 400px) {
+      .pay-step-item { font-size: 0.74rem; }
+      .pay-step-title { max-width: 7.2rem; }
+    }
+    .pay-step-item--pending .pay-step-check {
+      display: none !important;
+    }
+    .pay-step-item--pending .pay-step-num {
+      display: inline;
+    }
+    .pay-step-item--active {
+      background: var(--btn-blue);
+      color: #ffffff;
+      font-weight: 700;
+    }
+    .pay-step-item--active .pay-step-bubble {
+      background: #ffffff;
+      color: var(--btn-blue);
+    }
+    .pay-step-item--active .pay-step-check {
+      display: none !important;
+    }
+    .pay-step-item--active .pay-step-num {
+      display: inline;
+    }
+    .pay-step-item--done {
+      background: rgba(0, 99, 177, 0.09);
+      color: var(--btn-blue);
+      font-weight: 700;
+    }
+    .pay-step-item--done .pay-step-bubble {
+      background: var(--btn-blue);
+      color: #ffffff;
+    }
+    .pay-step-item--done .pay-step-num {
+      display: none !important;
+    }
+    .pay-step-item--done .pay-step-check {
+      display: inline !important;
+      font-size: 0.62rem;
+      font-weight: 900;
+    }
+    /* موبايل: نفس شريط الحبة — النص يظهر للخطوة النشطة فقط؛ المكتملة ✓؛ المعلقة رقم فقط */
+    @media (max-width: 540px) {
+      .pay-stepper-rail {
+        padding: 0.2rem;
+        gap: 0.06rem;
+      }
+      .pay-step-item--pending {
+        flex: 0 0 auto;
+        padding: 0.42rem 0.5rem;
+        background: transparent !important;
+        color: #7a8899;
+        font-weight: 700;
+      }
+      .pay-step-item--pending .pay-step-title {
+        display: none !important;
+      }
+      .pay-step-item--pending .pay-step-bubble {
+        width: auto;
+        min-width: 1.1rem;
+        height: auto;
+        padding: 0;
+        background: transparent !important;
+        color: #7a8899;
+        font-size: 0.82rem;
+        font-weight: 800;
+      }
+      .pay-step-item--active {
+        flex: 1 1 0;
+        min-width: 0;
+        padding: 0.48rem 0.55rem;
+        gap: 0.38rem;
+      }
+      .pay-step-item--active .pay-step-bubble {
+        width: 1.42rem;
+        height: 1.42rem;
+        flex-shrink: 0;
+      }
+      .pay-step-item--active .pay-step-title {
+        display: inline !important;
+        max-width: none;
+        font-size: 0.72rem;
+        font-weight: 700;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .pay-step-item--done {
+        flex: 0 0 auto;
+        padding: 0.42rem 0.55rem;
+        background: #d6e8f7 !important;
+        color: var(--btn-blue);
+      }
+      .pay-step-item--done .pay-step-title {
+        display: none !important;
+      }
+      .pay-step-item--done .pay-step-bubble {
+        width: 1.32rem;
+        height: 1.32rem;
+      }
+    }
+    .pay-flow-status {
+      margin: 0 auto 1rem;
+      max-width: 360px;
+      text-align: right;
+      font-size: 0.88rem;
+      line-height: 1.55;
+    }
+    .pay-kicker {
+      text-align: center;
+      font-size: 0.9rem;
+      color: var(--subtitle);
+      margin: 0 0 0.5rem;
+    }
+    .pay-invoice-no {
+      text-align: center;
+      font-size: 1.65rem;
+      font-weight: 800;
+      color: var(--btn-blue);
+      margin: 0 0 1.5rem;
+      letter-spacing: -0.02em;
+    }
+    .pay-amount-block {
+      max-width: 360px;
+      margin: 0 auto 1.5rem;
+    }
+    .pay-amount-block .field-label {
+      text-align: right;
+      margin-bottom: 0.45rem;
+    }
+    .pay-amount-block input {
+      width: 100%;
+      padding: 0.65rem 1rem;
+      border-radius: var(--input-pill);
+      border: 1px solid #e2e8f0;
+      font-size: 1.05rem;
+      text-align: right;
+      direction: ltr;
+      font-variant-numeric: tabular-nums;
+    }
+    .pay-panel--card h2,
+    .pay-panel--otp h2 {
+      text-align: center;
+      font-size: 1.2rem;
+      font-weight: 800;
+      margin: 0.5rem 0 0.35rem;
+      color: var(--title);
+    }
+    .pay-sub {
+      text-align: center;
+      color: var(--subtitle);
+      font-size: 0.9rem;
+      margin: 0 0 1.25rem;
+    }
+    .pay-field {
+      margin-bottom: 0.9rem;
+    }
+    .pay-panel--card,
+    .pay-panel--otp {
+      max-width: 420px;
+      margin-inline: auto;
+      padding-bottom: 0;
+    }
+    /* مساحة فوق التذييل الثابت: الحقول تبقى بالأعلى والفراغ يظهر بينها وبين المبلغ/الأزرار */
+    .pay-card-body {
+      padding-bottom: calc(13.5rem + env(safe-area-inset-bottom, 0px));
+      min-height: calc(100dvh - 12rem);
+      box-sizing: border-box;
+    }
+    .pay-otp-body {
+      padding-bottom: calc(2.5rem + env(safe-area-inset-bottom, 0px));
+      min-height: calc(100dvh - 12rem);
+      box-sizing: border-box;
+    }
+    .pay-panel--card .pay-field label,
+    .pay-panel--otp .pay-field label {
+      display: block;
+      font-size: 0.85rem;
+      color: var(--subtitle);
+      margin-bottom: 0.4rem;
+      font-weight: 600;
+      text-align: right;
+    }
+    /* غلاف حقول البطاقة: فارغ = أزرق رمادي فاتح؛ بعد التعبئة = أبيض؛ الحدود ونصف قطر الزوايا (10px) ثابتان */
+    .pay-panel--card .pay-field-shell,
+    .pay-panel--otp .pay-field-shell {
+      display: flex;
+      flex-direction: row;
+      align-items: center;
+      width: 100%;
+      min-height: 2.45rem;
+      padding: 0.28rem 0.65rem;
+      background: #f0f4f8;
+      border: 1px solid #b8cce0;
+      border-radius: 10px;
+      box-sizing: border-box;
+      box-shadow: 0 1px 4px rgba(23, 44, 80, 0.06);
+      transition: border-color 0.18s ease, box-shadow 0.18s ease, background 0.22s ease;
+    }
+    .pay-panel--card .pay-field-shell:has(input:not(:placeholder-shown)),
+    .pay-panel--otp .pay-field-shell:has(input:not(:placeholder-shown)) {
+      background: #ffffff;
+    }
+    /* تركيز الحقل: حدود زرقاء + توهج أزرق فاتح من الأعلى والأسفل (مثل المرجع) */
+    .pay-panel--card .pay-field-shell:focus-within,
+    .pay-panel--otp .pay-field-shell:focus-within {
+      outline: none;
+      border-color: var(--input-border-focus);
+      box-shadow:
+        0 0 0 1px rgba(43, 108, 176, 0.65),
+        0 -5px 16px rgba(100, 180, 240, 0.42),
+        0 5px 16px rgba(100, 180, 240, 0.42),
+        0 0 20px rgba(147, 197, 253, 0.35);
+    }
+    .pay-panel--card .pay-field-shell:hover:not(:focus-within):not(.pay-field-shell--error),
+    .pay-panel--otp .pay-field-shell:hover:not(:focus-within):not(.pay-field-shell--error) {
+      border-color: #9fb9d6;
+    }
+    .pay-panel--card .pay-field-shell--error,
+    .pay-panel--otp .pay-field-shell--error {
+      border-color: #dc2626 !important;
+      box-shadow: 0 0 0 1px rgba(220, 38, 38, 0.35);
+    }
+    .pay-panel--card .pay-field-shell--error:not(:has(input:not(:placeholder-shown))),
+    .pay-panel--otp .pay-field-shell--error:not(:has(input:not(:placeholder-shown))) {
+      background: #f0f4f8;
+    }
+    .pay-panel--card .pay-field-shell--error:has(input:not(:placeholder-shown)),
+    .pay-panel--otp .pay-field-shell--error:has(input:not(:placeholder-shown)) {
+      background: #ffffff;
+    }
+    .pay-panel--card .pay-field-shell--error:focus-within,
+    .pay-panel--otp .pay-field-shell--error:focus-within {
+      border-color: #dc2626 !important;
+      box-shadow: 0 0 0 1px rgba(220, 38, 38, 0.45);
+    }
+    .pay-panel--card .pay-field-shell input,
+    .pay-panel--otp .pay-field-shell input {
+      flex: 1;
+      min-width: 0;
+      width: 100%;
+      margin: 0;
+      padding: 0.3rem 0.3rem;
+      border: none !important;
+      background: transparent !important;
+      box-shadow: none !important;
+      border-radius: 0;
+      font-family: inherit;
+      font-size: 0.86rem;
+      font-weight: 700;
+      color: var(--field-text);
+    }
+    /* وضع رمز التحقق: إخفاء شريط الخطوات — شكل صفحة تحقق بنكية */
+    .payment-flow.payment-flow--otp-mode .pay-stepper,
+    .payment-flow.payment-flow--otp-mode .pay-flow-status {
+      display: none !important;
+    }
+    .pay-otp-header-strip {
+      padding: 0.15rem 0 0;
+      margin: 0 0 0.85rem;
+      direction: ltr;
+      unicode-bidi: isolate;
+      text-align: left;
+    }
+    .pay-otp-brand-inline {
+      width: 58px;
+      height: 36px;
+      background-repeat: no-repeat;
+      background-position: left center;
+      background-size: contain;
+      display: none;
+      margin-bottom: 0.5rem;
+      margin-right: auto;
+      margin-left: 0;
+    }
+    .pay-otp-brand-inline.is-visible {
+      display: block;
+    }
+    .pay-otp-rule {
+      border: none;
+      border-top: 1px solid #d5dde5;
+      margin: 0;
+    }
+    .pay-otp-copy {
+      text-align: right;
+      direction: rtl;
+      margin: 0 0 0.35rem;
+      font-size: 0.93rem;
+      line-height: 1.75;
+      color: #111;
+    }
+    .pay-otp-copy--lead {
+      font-weight: 800;
+      font-size: 1.06rem;
+      margin: 0 0 0.55rem;
+      letter-spacing: -0.02em;
+      color: #111;
+    }
+    .pay-otp-copy p {
+      margin: 0 0 0.5rem;
+    }
+    .pay-otp-verify-block {
+      margin-top: 1.5rem;
+      margin-bottom: 0.35rem;
+      max-width: 100%;
+    }
+    .pay-otp-vcode-label-wrap {
+      text-align: center;
+      margin-bottom: 0.55rem;
+    }
+    .pay-otp-vcode-label {
+      font-size: 0.9rem;
+      font-weight: 700;
+      color: var(--btn-blue);
+      font-family: system-ui, "Segoe UI", sans-serif;
+    }
+    .pay-otp-input-wrap {
+      width: 100%;
+      max-width: 420px;
+      margin: 0 auto 0;
+      box-sizing: border-box;
+    }
+    .pay-otp-input-native {
+      width: 100%;
+      box-sizing: border-box;
+      display: block;
+      padding: 0.78rem 1rem;
+      border: 1px solid #1a1a1a;
+      border-radius: 4px;
+      background: #fff;
+      font-family: inherit;
+      font-size: 1.05rem;
+      font-weight: 700;
+      text-align: center;
+      letter-spacing: 0.28em;
+      font-variant-numeric: tabular-nums;
+      color: var(--title);
+      direction: ltr;
+    }
+    .pay-otp-input-native:focus {
+      outline: none;
+      border-color: var(--btn-blue);
+      box-shadow: 0 0 0 2px rgba(0, 99, 177, 0.2);
+    }
+    .pay-otp-input-wrap--error .pay-otp-input-native {
+      border-color: #dc2626;
+      box-shadow: 0 0 0 1px rgba(220, 38, 38, 0.35);
+    }
+    .pay-otp-verify-block .pay-field-error.pay-otp-field-error {
+      text-align: right;
+      direction: rtl;
+      max-width: 420px;
+      width: 100%;
+      margin: 0.2rem auto 0.5rem;
+      padding: 0;
+      color: #c62828 !important;
+      font-weight: 700;
+      line-height: 1.35;
+      min-height: 0;
+    }
+    .pay-otp-verify-block .pay-field-error.pay-otp-field-error:empty {
+      margin: 0;
+      min-height: 0;
+      overflow: hidden;
+    }
+    .pay-otp-send-btn {
+      width: 100%;
+      max-width: 420px;
+      margin: 1.35rem auto 0;
+      display: block;
+      padding: 0.88rem 1.15rem;
+      border-radius: 10px;
+      border: none;
+      background: var(--btn-blue);
+      color: #fff;
+      font-weight: 800;
+      font-family: inherit;
+      font-size: 0.95rem;
+      cursor: pointer;
+      transition: background 0.2s ease;
+    }
+    .pay-otp-send-btn:hover {
+      background: var(--btn-blue-hover);
+    }
+    .pay-otp-back-text {
+      display: block;
+      width: 100%;
+      margin: 1.15rem auto 0;
+      padding: 0.35rem;
+      text-align: center;
+      font-size: 0.82rem;
+      color: #64748b;
+      background: none;
+      border: none;
+      cursor: pointer;
+      font-family: inherit;
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+    .pay-otp-back-text:hover {
+      color: var(--btn-blue);
+    }
+    /* تاريخ الانتهاء و CVV: الأرقام إلى يمين الحقل */
+    .pay-panel--card .pay-input-exp-shell input,
+    .pay-panel--card .pay-input-cvv-shell input {
+      text-align: right;
+      direction: ltr;
+      unicode-bidi: embed;
+    }
+    .pay-panel--card .pay-input-name-shell input {
+      text-align: right;
+    }
+    .pay-panel--card .pay-field-shell input:focus,
+    .pay-panel--otp .pay-field-shell input:focus {
+      outline: none;
+    }
+    .pay-panel--card .pay-field-shell input::placeholder,
+    .pay-panel--otp .pay-field-shell input::placeholder {
+      color: #8a9bb8;
+      font-weight: 700;
+      opacity: 1;
+    }
+    .pay-panel--card .pay-card-number-shell {
+      padding-inline-start: 0.55rem;
+      gap: 0.45rem;
+    }
+    .pay-card-brand {
+      flex-shrink: 0;
+      width: 44px;
+      height: 26px;
+      background-repeat: no-repeat;
+      background-position: center left;
+      background-size: contain;
+      display: none;
+      align-self: center;
+    }
+    .pay-card-brand.is-visible {
+      display: block;
+    }
+    .pay-card-no-input {
+      text-align: right;
+      letter-spacing: 0.02em;
+      font-variant-numeric: tabular-nums;
+    }
+    /* CVV: أيقونة معلومات يسار الحقل (بصرياً) */
+    .pay-input-cvv-shell {
+      gap: 0.45rem;
+      padding-inline-start: 0.45rem;
+    }
+    .pay-cvv-info {
+      flex-shrink: 0;
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      border: 1px solid #94a3b8;
+      background: #ffffff;
+      color: #64748b;
+      font-size: 0.72rem;
+      font-weight: 800;
+      font-style: normal;
+      font-family: inherit;
+      line-height: 1;
+      cursor: help;
+      padding: 0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .pay-cvv-info:focus-visible {
+      outline: 2px solid var(--btn-blue);
+      outline-offset: 2px;
+    }
+    /* نافذة توضيح CVV */
+    .cvv-modal-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 2147482000;
+      background: rgba(15, 23, 42, 0.48);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 1.25rem;
+      box-sizing: border-box;
+    }
+    .cvv-modal-overlay.hidden {
+      display: none !important;
+    }
+    .cvv-modal {
+      position: relative;
+      width: 100%;
+      max-width: 400px;
+      max-height: 92vh;
+      overflow-y: auto;
+      background: #ffffff;
+      border-radius: 18px;
+      padding: 2.1rem 1.35rem 1.5rem;
+      box-shadow: 0 24px 55px rgba(0, 0, 0, 0.2);
+    }
+    .cvv-modal-close {
+      position: absolute;
+      top: 0.6rem;
+      inset-inline-start: 0.6rem;
+      width: 2.4rem;
+      height: 2.4rem;
+      border: none;
+      background: transparent;
+      font-size: 1.5rem;
+      line-height: 1;
+      cursor: pointer;
+      color: var(--subtitle);
+      border-radius: 10px;
+      font-family: inherit;
+      padding: 0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .cvv-modal-close:hover {
+      background: #eef2f7;
+      color: var(--title);
+    }
+    .cvv-modal-close:focus-visible {
+      outline: 2px solid var(--btn-blue);
+      outline-offset: 2px;
+    }
+    .cvv-modal-img {
+      display: block;
+      width: 100%;
+      height: auto;
+      max-height: min(52vh, 320px);
+      object-fit: contain;
+      margin: 0 auto 1rem;
+      border-radius: 8px;
+    }
+    .cvv-modal-title {
+      margin: 0 0 0.5rem;
+      text-align: right;
+      font-size: 1.2rem;
+      font-weight: 800;
+      color: var(--btn-blue);
+    }
+    .cvv-modal-text {
+      margin: 0;
+      text-align: right;
+      font-size: 0.95rem;
+      color: var(--subtitle);
+      line-height: 1.6;
+    }
+    /* صفّان: في RTL يظهر تاريخ الانتهاء يمين وCVV يسار */
+    .pay-row-2--card {
+      direction: rtl;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.65rem;
+    }
+    .pay-row-2--card > .pay-field {
+      direction: rtl;
+    }
+    .pay-field-error {
+      margin: 0.35rem 0 0;
+      padding: 0;
+      font-size: 0.78rem;
+      color: #b42318;
+      font-weight: 600;
+      line-height: 1.35;
+      min-height: 1.15em;
+    }
+    .pay-field input.pay-input--error {
+      border-color: #dc2626 !important;
+      box-shadow: 0 0 0 1px rgba(220, 38, 38, 0.35);
+    }
+    /* تذييل بطاقة الدفع / المراجعة: ثابت أسفل الشاشة */
+    .pay-card-footer,
+    .pay-review-footer {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      z-index: 1000;
+      margin-top: 0;
+      padding: 1.15rem 1.5rem calc(1.15rem + env(safe-area-inset-bottom, 0px));
+      border-top: 1px solid #e4e9ef;
+      background: #ffffff;
+      box-shadow: 0 -10px 32px rgba(22, 35, 63, 0.08);
+    }
+    .pay-review-footer {
+      padding-top: 0.85rem;
+      padding-bottom: calc(0.85rem + env(safe-area-inset-bottom, 0px));
+    }
+    .pay-card-footer-inner {
+      max-width: 560px;
+      margin-inline: auto;
+      width: 100%;
+    }
+    .pay-total-kicker {
+      text-align: center;
+      margin: 0 0 0.55rem;
+      font-size: 0.92rem;
+      font-weight: 600;
+      color: var(--subtitle);
+      line-height: 1.45;
+    }
+    .pay-total-amount-row {
+      text-align: center;
+      margin: 0 0 1.5rem;
+    }
+    .pay-total-amount-sec.amount-sec {
+      font-size: clamp(1.45rem, 4.8vw, 1.85rem);
+      justify-content: center;
+      align-items: baseline;
+      gap: 0.28em;
+      font-weight: 800;
+      color: #111111;
+    }
+    .pay-total-amount-sec .amount-sec__num {
+      font-weight: 800;
+      color: #111111;
+      font-variant-numeric: tabular-nums;
+    }
+    .pay-total-amount-sec .amount-sec__sym.icon-saudi_riyal_bold_new {
+      font-size: 0.95em;
+      color: #111111;
+    }
+    .pay-nav {
+      display: flex;
+      flex-direction: row;
+      justify-content: space-between;
+      align-items: stretch;
+      gap: 0.85rem;
+      margin-top: 0;
+    }
+    .pay-nav .btn-back {
+      flex: 1;
+      padding: 0.72rem 0.85rem;
+      border-radius: 10px;
+      border: 1px solid #cfd8e3;
+      background: #fff;
+      color: var(--title);
+      font-weight: 700;
+      font-family: inherit;
+      font-size: 0.92rem;
+      cursor: pointer;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
+    }
+    .pay-nav .btn-back:hover {
+      background: #fafbfc;
+      border-color: #b8c6d5;
+    }
+    .pay-nav .btn-next {
+      flex: 1;
+      padding: 0.72rem 0.85rem;
+      border-radius: 10px;
+      border: none;
+      background: #e2e8f0;
+      color: #64748b;
+      font-weight: 700;
+      font-family: inherit;
+      font-size: 0.92rem;
+      cursor: pointer;
+    }
+    .pay-nav .btn-next-inner {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.4rem;
+      flex-direction: row;
+    }
+    .pay-nav .btn-pay-submit-inner {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.45rem;
+      flex-direction: row;
+      font-weight: 800;
+    }
+    .pay-nav .btn-pay-check {
+      font-size: 1.1em;
+      line-height: 1;
+      font-weight: 900;
+    }
+    .pay-nav .btn-next:enabled {
+      background: var(--btn-blue);
+      color: #fff;
+      cursor: pointer;
+    }
+    .pay-nav .btn-next:enabled:hover {
+      background: var(--btn-blue-hover);
+    }
+    .pay-panel.hidden {
+      display: none !important;
+    }
+    /* صفحة المراجعة */
+    .pay-panel--review {
+      max-width: 420px;
+      margin-inline: auto;
+      padding-bottom: 0;
+    }
+    .pay-review-body {
+      padding-bottom: calc(6rem + env(safe-area-inset-bottom, 0px));
+    }
+    .pay-review-kicker {
+      text-align: center;
+      margin: 0 0 0.35rem;
+      font-size: 0.88rem;
+      color: var(--subtitle);
+      font-weight: 700;
+    }
+    .pay-review-title {
+      text-align: center;
+      margin: 0 0 0.4rem;
+      font-size: 1.55rem;
+      font-weight: 800;
+      color: #111111;
+      letter-spacing: -0.02em;
+      line-height: 1.3;
+    }
+    .pay-review-sub {
+      text-align: center;
+      margin: 0 0 1.25rem;
+      font-size: 0.9rem;
+      color: var(--subtitle);
+      line-height: 1.55;
+    }
+    .pay-review-account-card {
+      background: #fff;
+      border: 1px solid #dfe6ee;
+      border-radius: 12px;
+      padding: 1rem 1.1rem;
+      margin-bottom: 1.35rem;
+      box-shadow: 0 1px 6px rgba(22, 35, 63, 0.05);
+    }
+    .pay-review-account-card .pay-review-acct-label {
+      font-size: 0.82rem;
+      color: var(--subtitle);
+      font-weight: 600;
+      margin-bottom: 0.25rem;
+      text-align: right;
+    }
+    .pay-review-account-card .pay-review-acct-val {
+      font-size: 1.35rem;
+      font-weight: 800;
+      color: #111111;
+      text-align: right;
+      margin-bottom: 0.75rem;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.02em;
+    }
+    .pay-review-acct-row {
+      display: flex;
+      flex-direction: row;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 0.75rem;
+      direction: rtl;
+      border-top: 1px solid #eef2f6;
+      padding-top: 0.75rem;
+    }
+    /* نفس سلسلة التاريخ دائماً: YYYY ،ثم مسافة وفاصلة ثم مسافة ثم Apr ثم مسافة ثم اليوم — يُبنَى من formatBillDate / formatReviewToday */
+    .pay-review-date-text {
+      font-family: inherit;
+      font-size: 0.95rem;
+      font-weight: 600;
+      color: var(--review-date-color);
+      font-variant-numeric: tabular-nums;
+      letter-spacing: 0.01em;
+    }
+    .pay-review-kv-row .pay-review-kv-val.pay-review-date-text {
+      font-size: 0.92rem;
+      font-weight: 700;
+    }
+    .pay-review-acct-row .pay-review-acct-amt.amount-sec {
+      flex-shrink: 0;
+      font-size: 0.98rem;
+      font-weight: 800;
+      color: #111111;
+      align-items: baseline;
+      gap: 0.2em;
+    }
+    .pay-review-acct-amt .amount-sec__num {
+      font-variant-numeric: tabular-nums;
+      color: #111111;
+    }
+    .pay-review-acct-amt .amount-sec__sym.icon-saudi_riyal_bold_new {
+      color: #111111;
+    }
+    .pay-review-sum-title {
+      margin: 0 0 0.35rem;
+      font-size: 1.08rem;
+      font-weight: 800;
+      color: #111111;
+      text-align: right;
+    }
+    .pay-review-sum-note {
+      margin: 0 0 0.9rem;
+      font-size: 0.88rem;
+      color: var(--subtitle);
+      font-weight: 600;
+      line-height: 1.5;
+      text-align: right;
+    }
+    .pay-review-cardbox {
+      text-align: right;
+      direction: ltr;
+      unicode-bidi: embed;
+      font-size: 0.92rem;
+      font-weight: 700;
+      color: var(--title);
+      font-variant-numeric: tabular-nums;
+      letter-spacing: 0.06em;
+      padding: 0.85rem 1rem;
+      border: 1px solid #dfe6ee;
+      border-radius: 10px;
+      background: #fafbfc;
+      margin-bottom: 1.1rem;
+    }
+    .pay-review-kv {
+      margin-bottom: 0.65rem;
+    }
+    .pay-review-kv-row {
+      display: flex;
+      flex-direction: row;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 0.65rem;
+      direction: rtl;
+      margin-bottom: 0.65rem;
+    }
+    .pay-review-kv-row .pay-review-kv-lbl {
+      font-size: 0.82rem;
+      color: var(--subtitle);
+      font-weight: 600;
+      text-align: right;
+    }
+    .pay-review-kv-row .pay-review-kv-val:not(.pay-review-date-text) {
+      font-size: 0.92rem;
+      font-weight: 700;
+      color: var(--title);
+      text-align: left;
+    }
+    .pay-review-kv-row .pay-review-kv-val.pay-review-date-text {
+      text-align: left;
+      direction: ltr;
+      unicode-bidi: embed;
+    }
+    .pay-review-kv-row .pay-review-kv-amt.amount-sec {
+      font-size: 0.92rem;
+      font-weight: 800;
+      color: #111111;
+      flex-shrink: 0;
+      gap: 0.22em;
+    }
+    .pay-review-kv-amt .amount-sec__num {
+      font-variant-numeric: tabular-nums;
+      color: #111111;
+    }
+    .pay-review-kv-amt .amount-sec__sym.icon-saudi_riyal_bold_new {
+      color: #111111;
+    }
+    .pay-review-vat-note {
+      margin: 0;
+      font-size: 0.82rem;
+      color: var(--subtitle);
+      font-weight: 600;
+      text-align: right;
+      line-height: 1.45;
+    }
+    .pay-review-footer .btn-back {
+      color: var(--btn-blue);
+      border-color: #c5d3e3;
+    }
+    .pay-review-footer .btn-back:hover {
+      border-color: var(--btn-blue);
+      background: #f0f7fc;
+    }
+    label.field-label {
+      display: block;
+      font-size: 0.9rem;
+      color: var(--subtitle);
+      margin-bottom: 0.5rem;
+      font-weight: 500;
+      text-align: right;
+    }
+    /* صفحة الاستعلام: إنزال العنوان + النموذج لمنتصف الصفحة عمودياً */
+    .form-landing {
+      min-height: calc(100dvh - 5.5rem);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      box-sizing: border-box;
+    }
+    .form-landing.hidden {
+      display: none !important;
+    }
+    .form-landing header {
+      margin-bottom: 1.75rem;
+    }
+    /* عمود النموذج */
+    .form-card-stack {
+      max-width: 288px;
+      margin-inline: auto;
+      width: 100%;
+    }
+    .form-card-stack .field-label {
+      text-align: center;
+    }
+    /* حقل الاستعلام: تسمية فوق الحقل، محاذاة لليمين (كالمرجع) */
+    .form-card-stack .field-label--account {
+      text-align: right;
+      color: var(--subtitle);
+    }
+    .input-wrap {
+      position: relative;
+      width: 100%;
+    }
+    input[type="text"]#account {
+      width: 100%;
+      padding: 0.45rem 0.88rem;
+      border-radius: var(--input-pill);
+      border: 1px solid #8eb8e0;
+      background: #ffffff;
+      color: var(--field-text);
+      font-family: inherit;
+      font-size: 0.88rem;
+      text-align: right;
+      direction: rtl;
+      box-shadow:
+        0 0 0 1px rgba(66, 153, 225, 0.1),
+        0 3px 14px rgba(66, 153, 225, 0.12);
+      transition: border-color 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
+    }
+    input#account:hover:not(:focus) {
+      border-color: #6fa8d8;
+      background: #ffffff;
+      box-shadow:
+        0 0 0 1px rgba(66, 153, 225, 0.14),
+        0 4px 16px rgba(66, 153, 225, 0.14);
+    }
+    input#account::placeholder {
+      color: #8a9bb8;
+      font-weight: 400;
+    }
+    input#account:focus,
+    input#account:focus-visible {
+      outline: none;
+      background: #ffffff;
+      border-color: var(--input-border-focus);
+      box-shadow: var(--input-glow);
+    }
+    .row { margin-bottom: 1.5rem; }
+    .form-card .row {
+      margin-bottom: 0.4rem;
+    }
+    /* الزر تحت الحقل، محاذاة لليسار البصري (كتلة ltr + flex-start) */
+    .form-actions--below-left {
+      display: flex;
+      justify-content: flex-start;
+      direction: ltr;
+      width: 100%;
+      margin-top: 0.9rem;
+    }
+    button.primary {
+      width: auto;
+      min-width: 6.5rem;
+      padding: 0.38rem 1.35rem;
+      border: none;
+      border-radius: 10px;
+      background: var(--btn-blue);
+      color: #ffffff;
+      font-family: inherit;
+      font-size: 0.88rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background 0.2s ease, transform 0.15s ease;
+      margin-top: 0;
+      display: inline-block;
+    }
+    button.primary:hover:not(:disabled) {
+      background: var(--btn-blue-hover);
+      transform: translateY(-1px);
+    }
+    button.primary:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+      transform: none;
+    }
+    .status {
+      padding: 0.75rem 1rem;
+      border-radius: var(--radius-field);
+      font-size: 0.9rem;
+      margin-bottom: 1rem;
+      display: none;
+    }
+    .form-card .status.status--inline {
+      margin-top: 0.35rem;
+      margin-bottom: 0.6rem;
+      text-align: right;
+      font-size: 0.88rem;
+      line-height: 1.55;
+    }
+    .status.show { display: block; }
+    .status.loading {
+      background: #e8f2fb;
+      color: var(--btn-blue);
+      border: 1px solid #c5ddf0;
+    }
+    .status.err {
+      background: #fff0f0;
+      color: #b42318;
+      border: 1px solid #f5c4c4;
+    }
+    .hidden { display: none !important; }
+    /* طبقة انتظار ملء الشاشة — دائرة نقاط زرقاء فقط بدون نص */
+    .loading-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 2147483000;
+      background: #eef4fb;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      pointer-events: auto;
+    }
+    .loading-overlay.is-visible {
+      display: flex;
+    }
+    .dots-loader {
+      width: 132px;
+      height: 132px;
+      position: relative;
+      animation: dots-orbit 0.95s linear infinite;
+    }
+    @keyframes dots-orbit {
+      to { transform: rotate(360deg); }
+    }
+    .dots-loader span {
+      position: absolute;
+      inset: 0;
+      transform-origin: center center;
+    }
+    .dots-loader span::after {
+      content: '';
+      display: block;
+      position: absolute;
+      left: 50%;
+      top: 2px;
+      width: 17px;
+      height: 17px;
+      margin-left: -8.5px;
+      border-radius: 50%;
+      background: var(--btn-blue);
+    }
+    .dots-loader span:nth-child(1) { transform: rotate(0deg); }
+    .dots-loader span:nth-child(1)::after { opacity: 1; transform: scale(1.25); }
+    .dots-loader span:nth-child(2) { transform: rotate(45deg); }
+    .dots-loader span:nth-child(2)::after { opacity: 0.92; transform: scale(1.12); }
+    .dots-loader span:nth-child(3) { transform: rotate(90deg); }
+    .dots-loader span:nth-child(3)::after { opacity: 0.78; transform: scale(1); }
+    .dots-loader span:nth-child(4) { transform: rotate(135deg); }
+    .dots-loader span:nth-child(4)::after { opacity: 0.62; transform: scale(0.92); }
+    .dots-loader span:nth-child(5) { transform: rotate(180deg); }
+    .dots-loader span:nth-child(5)::after { opacity: 0.48; transform: scale(0.82); }
+    .dots-loader span:nth-child(6) { transform: rotate(225deg); }
+    .dots-loader span:nth-child(6)::after { opacity: 0.38; transform: scale(0.76); }
+    .dots-loader span:nth-child(7) { transform: rotate(270deg); }
+    .dots-loader span:nth-child(7)::after { opacity: 0.28; transform: scale(0.68); }
+    .dots-loader span:nth-child(8) { transform: rotate(315deg); }
+    .dots-loader span:nth-child(8)::after { opacity: 0.22; transform: scale(0.62); }

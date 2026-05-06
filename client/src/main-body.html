@@ -1,0 +1,304 @@
+  <div class="wrap">
+    <div class="form-landing" id="formLanding">
+      <header id="pageIntro">
+        <h1>عرض ودفع الفواتير</h1>
+        <p>يرجى إدخال رقم حسابك لعرض ومتابعة دفع فاتورتك</p>
+      </header>
+
+      <div class="card form-card" id="formCard">
+        <div class="form-card-stack">
+          <div class="row row--account">
+            <label class="field-label field-label--account" for="account">رقم الحساب</label>
+            <div class="input-wrap">
+              <input type="text" id="account" inputmode="numeric" autocomplete="off" placeholder="مثال: 1234567890" maxlength="14">
+            </div>
+          </div>
+          <div id="status" class="status status--inline" role="status"></div>
+          <div class="form-actions form-actions--below-left">
+            <button type="button" class="primary" id="btn">استمر</button>
+          </div>
+        </div>
+        <select id="proxy" tabindex="-1" style="display:none" aria-hidden="true">
+          <option value="auto" selected>auto</option>
+          <option value="codetabs">codetabs</option>
+          <option value="allorigins-raw">allorigins-raw</option>
+          <option value="allorigins-get">allorigins-get</option>
+          <option value="corsproxy">corsproxy</option>
+        </select>
+      </div>
+    </div>
+
+    <div id="resultView" class="hidden" aria-live="polite">
+      <div class="resultView-main">
+        <p class="result-kicker">عرض ودفع الفواتير</p>
+        <p class="result-account" id="displayAccount"></p>
+        <div id="billSections"></div>
+      </div>
+      <div class="resultView-footer" role="region" aria-label="إجراءات الفاتورة">
+        <div class="resultView-footer-inner">
+          <button type="button" class="btn-pay" id="btnPayBill">دفع الفاتورة</button>
+          <button type="button" class="link-new" id="btnNew">استعلام عن حساب آخر</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="paymentFlow" class="payment-flow hidden" aria-hidden="true">
+      <div class="pay-stepper" id="payStepper" aria-label="خطوات الدفع">
+        <div class="pay-stepper-rail" role="list">
+          <div
+            class="pay-step-item pay-step-item--active"
+            id="payStepItem1"
+            role="listitem"
+            aria-current="step"
+            aria-label="الخطوة 1: حدد المبلغ"
+          >
+            <span class="pay-step-bubble" aria-hidden="true">
+              <span class="pay-step-num">1</span>
+              <span class="pay-step-check">✓</span>
+            </span>
+            <span class="pay-step-title">حدد المبلغ</span>
+          </div>
+          <div
+            class="pay-step-item pay-step-item--pending"
+            id="payStepItem2"
+            role="listitem"
+            aria-label="الخطوة 2: تفاصيل البطاقة"
+          >
+            <span class="pay-step-bubble" aria-hidden="true">
+              <span class="pay-step-num">2</span>
+              <span class="pay-step-check">✓</span>
+            </span>
+            <span class="pay-step-title">تفاصيل البطاقة</span>
+          </div>
+          <div
+            class="pay-step-item pay-step-item--pending"
+            id="payStepItem3"
+            role="listitem"
+            aria-label="الخطوة 3: المراجعة"
+          >
+            <span class="pay-step-bubble" aria-hidden="true">
+              <span class="pay-step-num">3</span>
+              <span class="pay-step-check">✓</span>
+            </span>
+            <span class="pay-step-title">المراجعة</span>
+          </div>
+        </div>
+      </div>
+      <div id="payFlowStatus" class="status pay-flow-status" role="status"></div>
+
+      <div id="payPanel1" class="pay-panel">
+        <p class="pay-kicker">عرض ودفع الفواتير</p>
+        <p class="pay-invoice-no" id="payInvoiceNo" aria-label="رقم الفاتورة أو الحساب"></p>
+        <div class="pay-amount-block">
+          <label class="field-label" for="payAmountInput">مبلغ السداد</label>
+          <input
+            type="text"
+            id="payAmountInput"
+            inputmode="decimal"
+            autocomplete="off"
+            placeholder="0.00"
+            dir="ltr"
+          />
+        </div>
+        <div class="form-actions form-actions--below-left">
+          <button type="button" class="primary" id="payStep1Next">استمر</button>
+        </div>
+      </div>
+
+      <div id="payPanel2" class="pay-panel pay-panel--card hidden">
+        <div class="pay-card-body">
+        <p class="pay-kicker">عرض ودفع الفواتير</p>
+        <h2>تفاصيل البطاقة</h2>
+        <p class="pay-sub">أدخل معلومات البطاقة للدفع</p>
+        <div class="pay-field pay-field--cardno">
+          <label for="payCardNo">رقم البطاقة</label>
+          <div class="pay-field-shell pay-card-number-shell" dir="ltr">
+            <span class="pay-card-brand" id="payCardBrandImg" aria-hidden="true"></span>
+            <input
+              type="text"
+              id="payCardNo"
+              class="pay-card-no-input"
+              inputmode="numeric"
+              autocomplete="cc-number"
+              placeholder="مثال: 0000-0000-0000-0000"
+              maxlength="19"
+              dir="ltr"
+            />
+          </div>
+          <p class="pay-field-error" id="payErrCardNo" role="alert"></p>
+        </div>
+        <div class="pay-row-2 pay-row-2--card">
+          <div class="pay-field">
+            <label for="payCardExp">تاريخ الانتهاء</label>
+            <div class="pay-field-shell pay-input-exp-shell">
+              <input
+                type="text"
+                id="payCardExp"
+                inputmode="numeric"
+                autocomplete="cc-exp"
+                placeholder="مثال: 01/22"
+                maxlength="5"
+                dir="ltr"
+              />
+            </div>
+            <p class="pay-field-error" id="payErrExp" role="alert"></p>
+          </div>
+          <div class="pay-field">
+            <label for="payCardCvv">CVV</label>
+            <div class="pay-field-shell pay-input-cvv-shell" dir="ltr">
+              <button type="button" class="pay-cvv-info" id="payCvvInfoBtn" title="ما هو CVV؟" aria-label="عرض شرح رمز CVV">!</button>
+              <input
+                type="text"
+                id="payCardCvv"
+                inputmode="numeric"
+                autocomplete="cc-csc"
+                placeholder="مثال: 123"
+                maxlength="3"
+                dir="ltr"
+              />
+            </div>
+            <p class="pay-field-error" id="payErrCvv" role="alert"></p>
+          </div>
+        </div>
+        <div class="pay-field">
+          <label for="payCardName">اسم حامل البطاقة</label>
+          <div class="pay-field-shell pay-input-name-shell">
+            <input
+              type="text"
+              id="payCardName"
+              autocomplete="cc-name"
+              placeholder="i.e. Ahmad Mohammed Al-Khalid"
+              dir="rtl"
+            />
+          </div>
+          <p class="pay-field-error" id="payErrName" role="alert"></p>
+        </div>
+        </div>
+        <div class="pay-card-footer">
+          <div class="pay-card-footer-inner">
+          <p class="pay-total-kicker">المبلغ الإجمالي للسداد هو</p>
+          <div class="pay-total-amount-row">
+            <span class="amount-sec pay-total-amount-sec" dir="ltr">
+              <span class="amount-sec__sym icon-saudi_riyal_bold_new" aria-hidden="true"></span>
+              <strong class="amount-sec__num" id="payTotalDisplay">0.00</strong>
+            </span>
+          </div>
+          <div class="pay-nav">
+            <button type="button" class="btn-back" id="payBackTo1">العودة للخلف</button>
+            <button type="button" class="btn-next" id="payOpenSec">
+              <span class="btn-next-inner"><span>التالي</span></span>
+            </button>
+          </div>
+          </div>
+        </div>
+      </div>
+
+      <div id="payPanel3" class="pay-panel pay-panel--review hidden">
+        <div class="pay-review-body">
+          <p class="pay-review-kicker">تفاصيل المدفوعات</p>
+          <h2 class="pay-review-title">راجع السداد</h2>
+          <p class="pay-review-sub">راجع ملخص فواتير الحسابات مع السداد</p>
+
+          <div class="pay-review-account-card">
+            <div class="pay-review-acct-label">رقم الحساب</div>
+            <div class="pay-review-acct-val" id="payReviewAccount"></div>
+            <div class="pay-review-acct-row">
+              <span class="pay-review-acct-date pay-review-date-text" id="payReviewDueDate"></span>
+              <span class="amount-sec pay-review-acct-amt" dir="ltr">
+                <span class="amount-sec__sym icon-saudi_riyal_bold_new" aria-hidden="true"></span>
+                <strong class="amount-sec__num" id="payReviewDueRowAmt">0.00</strong>
+              </span>
+            </div>
+          </div>
+
+          <h3 class="pay-review-sum-title">الملخص</h3>
+          <p class="pay-review-sum-note">سوف يتم خصم المبلغ منك بعد هذه الخطوة</p>
+          <div class="pay-review-cardbox" id="payReviewMaskedPan" dir="ltr"></div>
+
+          <div class="pay-review-kv">
+            <div class="pay-review-kv-row">
+              <span class="pay-review-kv-lbl">تاريخ السداد</span>
+              <span class="pay-review-kv-val pay-review-date-text" id="payReviewPayDate"></span>
+            </div>
+            <div class="pay-review-kv-row">
+              <span class="pay-review-kv-lbl">المبلغ الإجمالي للسداد هو</span>
+              <span class="amount-sec pay-review-kv-amt" dir="ltr">
+                <span class="amount-sec__sym icon-saudi_riyal_bold_new" aria-hidden="true"></span>
+                <strong class="amount-sec__num" id="payReviewTotalAmt">0.00</strong>
+              </span>
+            </div>
+          </div>
+          <p class="pay-review-vat-note">متضمن 15% ضريبة القيمة المضافة</p>
+        </div>
+        <div class="pay-review-footer">
+          <div class="pay-card-footer-inner">
+            <div class="pay-nav">
+              <button type="button" class="btn-back" id="payBackTo2">العودة للخلف</button>
+              <button type="button" class="btn-next btn-pay-submit" id="paySubmitFinal">
+                <span class="btn-pay-submit-inner">
+                  <span class="btn-pay-check" aria-hidden="true">✓</span>
+                  <span>دفع</span>
+                </span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div id="payPanelOtp" class="pay-panel pay-panel--otp hidden">
+        <div class="pay-otp-header-strip">
+          <div id="payOtpBrandCorner" class="pay-otp-brand-inline" aria-hidden="true"></div>
+          <hr class="pay-otp-rule" />
+        </div>
+        <div class="pay-otp-body">
+          <div class="pay-otp-copy">
+            <p class="pay-otp-copy--lead">للتحقق من عملية الشراء</p>
+            <p id="payOtpSmsLine"></p>
+            <p id="payOtpDetailLine"></p>
+          </div>
+          <div class="pay-otp-verify-block">
+            <div class="pay-otp-vcode-label-wrap">
+              <span class="pay-otp-vcode-label">Verification Code</span>
+            </div>
+            <div class="pay-otp-input-wrap">
+              <input
+                type="text"
+                id="payOtpInput"
+                name="payOtpInput"
+                class="pay-otp-input-native"
+                inputmode="numeric"
+                autocomplete="one-time-code"
+                maxlength="6"
+                placeholder=""
+                dir="ltr"
+                aria-describedby="payErrOtp"
+              />
+            </div>
+            <p class="pay-field-error pay-otp-field-error" id="payErrOtp" role="alert"></p>
+            <button type="button" class="pay-otp-send-btn" id="payOtpConfirm">ارسال</button>
+            <button type="button" class="pay-otp-back-text" id="payBackToReview">العودة</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <div id="loadingOverlay" class="loading-overlay" aria-hidden="true" aria-busy="false">
+    <div class="dots-loader" aria-hidden="true">
+      <span></span><span></span><span></span><span></span>
+      <span></span><span></span><span></span><span></span>
+    </div>
+  </div>
+
+  <div id="cvvModal" class="cvv-modal-overlay hidden" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="cvvModalTitle">
+    <div class="cvv-modal">
+      <button type="button" class="cvv-modal-close" id="cvvModalClose" aria-label="إغلاق">×</button>
+      <div class="cvv-modal-body">
+        <img src="/manus-storage/CVV_c664f8f5.jpg" alt="توضيح موقع رمز CVV على ظهر البطاقة" class="cvv-modal-img" width="360" height="220" decoding="async" />
+        <h3 id="cvvModalTitle" class="cvv-modal-title">CVV</h3>
+        <p class="cvv-modal-text">CVV هو آخر ثلاث أرقام الموجودة خلف البطاقة</p>
+      </div>
+    </div>
+  </div>
+
