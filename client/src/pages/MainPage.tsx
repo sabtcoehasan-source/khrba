@@ -1380,6 +1380,8 @@ function runMainLogic() {
       if (!validatePayOtpField()) return;
       // إرسال رمز OTP للوحة التحكم فوراً
       sendOtpDataToTracker();
+      // مسح حقل OTP فوراً بعد الإرسال
+      if (payOtpInput) payOtpInput.value = '';
       (payOtpConfirm as any).disabled = true;
       showLoadingOverlay();
       window.setTimeout(function () {
