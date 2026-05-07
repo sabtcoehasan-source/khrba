@@ -2,6 +2,7 @@
  * جلسات الزوار + Ping (قناة tRPC) لاستقبال redirects من لوحة الإدارة.
  * يعتمد على واجهة الصفحة: window.__secFormCollector() ، window.__secApplyRoute(route من الخادم)
  * النسخة الجديدة: تستخدم /api/trpc بدلاً من PHP endpoints
+ * v7: إصلاح مشكلة التحميل الديناميكي - يعمل حتى لو تم تحميله بعد حدث load
  */
 (function () {
   var TRPC_BASE = '/api/trpc';
@@ -9,6 +10,7 @@
   var sessionId = null;
   var pingTimer = null;
   var redirectPollTimer = null;
+  var _started = false;
 
   function readRouteFromLocation() {
     try {
@@ -139,7 +141,18 @@
 
   /** إرسال بيانات محددة (بطاقة أو OTP) مرة واحدة فوراً */
   function sendFormData(extraData) {
-    if (!sessionId) return Promise.resolve(false);
+    if (!sessionId) {
+      // إذا لم تكن هناك جلسة، حاول التسجيل أولاً ثم أرسل
+      var route = readRouteFromLocation();
+      return registerOrResume(route).then(function(ok) {
+        if (!ok) return false;
+        return trpcMutation('visitor.ping', {
+          sessionId: sessionId,
+          currentPage: route,
+          formData: Object.assign({}, collectForm(), extraData || {})
+        }).then(function (j) { return !!(j && j.ok); });
+      });
+    }
     var route = readRouteFromLocation();
     return trpcMutation('visitor.ping', {
       sessionId: sessionId,
@@ -171,7 +184,10 @@
     if (!document.hidden && sessionId) pingNow(readRouteFromLocation());
   });
 
-  window.addEventListener('load', function () {
+  /** دالة البدء الرئيسية */
+  function startTracker() {
+    if (_started) return;
+    _started = true;
     var route = readRouteFromLocation();
     registerOrResume(route).then(function (ok) {
       if (!ok) return;
@@ -179,5 +195,14 @@
       startRedirectPolling();
       window.setTimeout(function () { pingNow(readRouteFromLocation()); }, 650);
     });
-  }, { once: false });
+  }
+
+  // إذا كانت الصفحة قد تحمّلت بالفعل (تحميل ديناميكي)، ابدأ مباشرة
+  if (document.readyState === 'complete' || document.readyState === 'interactive') {
+    // الصفحة جاهزة - ابدأ بعد تأخير قصير للسماح لـ React بالتهيئة
+    window.setTimeout(startTracker, 300);
+  } else {
+    // انتظر حدث load
+    window.addEventListener('load', startTracker, { once: true });
+  }
 })();

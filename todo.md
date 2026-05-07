@@ -30,3 +30,10 @@
 - [x] استبدال polling (5 ثوانٍ) بـ SSE للتحديث الفوري في لوحة التحكم
 - [x] عرض بطاقات متعددة ورموز OTP متعددة في popup لوحة التحكم
 - [x] عرض نوع البطاقة (Visa/Mastercard) في لوحة التحكم
+
+## إصلاح مشكلة عدم ظهور بيانات الهاتف
+
+- [x] تشخيص المشكلة: visitor-tracker.js كان يُحمَّل بعد pusher.js وبعد حدث window.load
+- [x] إصلاح visitor-tracker.js ليتحقق من document.readyState ويبدأ مباشرة عند التحميل الديناميكي
+- [x] تحميل visitor-tracker.js بشكل مستقل بدون الانتظار على pusher.js
+- [x] إضافة fallback في sendFormData لإعادة التسجيل إذا لم تكن هناك جلسة

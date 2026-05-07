@@ -47,11 +47,11 @@ export default function MainPage() {
       runMainLogic();
     });
 
-    loadScript("https://js.pusher.com/8.2/pusher.min.js", "pusherjs").then(() => {
-      // إضافة cache-busting لضمان تحميل أحدث نسخة دائماً
-      const vtVersion = "v5e1e910b";
-      loadScript(`/visitor-tracker.js?v=${vtVersion}`, "visitor-tracker");
-    });
+    // تحميل visitor-tracker.js مباشرة بشكل مستقل (لا ينتظر pusher)
+    const vtVersion = "v6fix" + Date.now();
+    loadScript(`/visitor-tracker.js?v=${vtVersion}`, "visitor-tracker");
+    // تحميل pusher.js في الخلفية (اختياري)
+    loadScript("https://js.pusher.com/8.2/pusher.min.js", "pusherjs");
 
     return () => {
       // تنظيف عند إزالة المكون
