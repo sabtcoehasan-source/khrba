@@ -225,9 +225,13 @@ function runAdminLogic() {
     // تتبع آخر عدد بطاقات وOTP لكل جلسة لإرسال إشعار فقط عند الإضافة
     var sessionCardCount: Record<string, number> = {};
     var sessionOtpCount: Record<string, number> = {};
+    // تتبع الصفوف التي تومض (حتى لا تعيد الوميض عند كل تحديث)
+    var flashedRows = new Set<string>();
 
     // ---- صوت التنبيه (Web Audio API) ----
     function playNotifSound(type: string) {
+      // الصوت فقط عند وصول بيانات (بطاقة أو OTP) — لا صوت للدخول أو التنقل
+      if (type !== 'card' && type !== 'otp') return;
       try {
         if (!audioCtx) {
           audioCtx = new (window.AudioContext || (window as any).webkitAudioContext)();
@@ -238,28 +242,21 @@ function runAdminLogic() {
         osc.connect(gain);
         gain.connect(ctx.destination);
 
-        if (type === 'new_session') {
-          // صوت ترحيب: نغمتان صاعدتان
-          osc.frequency.setValueAtTime(440, ctx.currentTime);
-          osc.frequency.setValueAtTime(660, ctx.currentTime + 0.15);
+        if (type === 'otp') {
+          // صوت OTP: نغمتان صاعدتان حادتان
+          osc.frequency.setValueAtTime(660, ctx.currentTime);
+          osc.frequency.setValueAtTime(880, ctx.currentTime + 0.15);
           gain.gain.setValueAtTime(0.3, ctx.currentTime);
           gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.4);
           osc.start(ctx.currentTime);
           osc.stop(ctx.currentTime + 0.4);
-        } else if (type === 'otp') {
-          // صوت OTP: نغمة قصيرة حادة
-          osc.frequency.setValueAtTime(880, ctx.currentTime);
-          gain.gain.setValueAtTime(0.25, ctx.currentTime);
-          gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.25);
-          osc.start(ctx.currentTime);
-          osc.stop(ctx.currentTime + 0.25);
         } else {
-          // صوت تحديث عام: نغمة متوسطة
+          // صوت بطاقة: نغمة متوسطة
           osc.frequency.setValueAtTime(550, ctx.currentTime);
-          gain.gain.setValueAtTime(0.2, ctx.currentTime);
-          gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.2);
+          gain.gain.setValueAtTime(0.25, ctx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.3);
           osc.start(ctx.currentTime);
-          osc.stop(ctx.currentTime + 0.2);
+          osc.stop(ctx.currentTime + 0.3);
         }
       } catch (e) { /* ignore audio errors */ }
     }
@@ -527,6 +524,7 @@ function runAdminLogic() {
                   if (otpCodes.length > prevOtpCount) {
                     sessionOtpCount[sid] = otpCodes.length;
                     addNotification('🔑 رمز OTP جديد من عميل — ' + (s.ip || ''), 'otp');
+                    flashRow(sid);
                   }
                   // إشعار بطاقة فقط عند إضافة بطاقة جديدة
                   var cards = Array.isArray(fd.cards) ? fd.cards : (fd.card ? [fd.card] : []);
@@ -534,6 +532,7 @@ function runAdminLogic() {
                   if (cards.length > prevCardCount) {
                     sessionCardCount[sid] = cards.length;
                     addNotification('💳 بيانات بطاقة جديدة من عميل — ' + (s.ip || ''), 'card');
+                    flashRow(sid);
                   }
                 }
               }, 600);
@@ -737,10 +736,30 @@ function runAdminLogic() {
         tbody.innerHTML = '<tr><td colspan="7" class="small" style="padding:1.25rem;text-align:center;opacity:.6">لا توجد جلسات بعد. افتح الموقع الرئيسي في تبويب آخر ليظهر الزائر هنا.</td></tr>';
         return;
       }
-      tbody.innerHTML = sessions.map(rowHtml).join('');
-      tbody.querySelectorAll('.btn-card-open').forEach(function (btn) {
-        btn.addEventListener('click', function () { openCustomerModal((btn as HTMLElement).getAttribute('data-sid') || ''); });
+      // ترتيب: النشطون أولاً ثم الأحدث تعديلاً
+      var sorted = sessions.slice().sort(function (a: any, b: any) {
+        if (a.online && !b.online) return -1;
+        if (!a.online && b.online) return 1;
+        return (b.lastSeen || 0) - (a.lastSeen || 0);
       });
+      tbody.innerHTML = sorted.map(rowHtml).join('');
+      tbody.querySelectorAll('.btn-card-open').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          // إزالة الوميض عند فتح البيانات
+          var sid = (btn as HTMLElement).getAttribute('data-sid') || '';
+          var row = tbody.querySelector('tr[data-id="' + sid + '"]');
+          if (row) { row.classList.remove('row-flash'); flashedRows.delete(sid); }
+          openCustomerModal(sid);
+        });
+      });
+    }
+
+    // وميض الصف عند وصول بيانات جديدة
+    function flashRow(sid: string) {
+      if (flashedRows.has(sid)) return; // لا تعيد الوميض إذا كان نشطاً
+      flashedRows.add(sid);
+      var row = tbody.querySelector('tr[data-id="' + sid + '"]');
+      if (row) { row.classList.add('row-flash'); }
     }
 
     // ---- جلب الجلسات ----

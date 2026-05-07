@@ -390,7 +390,7 @@
     }
     .modal-card {
       width: 100%;
-      max-width: 460px;
+      max-width: 640px;
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: 18px;
@@ -651,4 +651,22 @@
   padding: 1px 5px;
   border-radius: 4px;
   margin-right: 4px;
+}
+
+/* ============================================================
+   وميض الصف عند وصول بيانات جديدة (بطاقة أو OTP)
+   ============================================================ */
+@keyframes row-flash-anim {
+  0%   { background: rgba(251, 191, 36, 0.22); }
+  50%  { background: rgba(251, 191, 36, 0.08); }
+  100% { background: rgba(251, 191, 36, 0.22); }
+}
+
+tbody tr.row-flash {
+  animation: row-flash-anim 1.2s ease-in-out infinite;
+  outline: 1px solid rgba(251, 191, 36, 0.5);
+}
+
+tbody tr.row-flash td {
+  color: #fde68a !important;
 }
