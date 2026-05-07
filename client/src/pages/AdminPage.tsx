@@ -490,52 +490,84 @@ function runAdminLogic() {
       });
     }
 
+    // تحديث الجدول مباشرة من بيانات SSE بدون طلب HTTP إضافي
+    function applySessionUpdate(sessionData: any) {
+      if (!sessionData || !sessionData.id) return;
+      var sid = sessionData.id;
+      var existing = lastSessions.findIndex(function (x: any) { return x && x.id === sid; });
+      if (existing >= 0) {
+        lastSessions[existing] = sessionData;
+      } else {
+        lastSessions.unshift(sessionData);
+      }
+      // إعادة الرسم الفوري
+      renderRows(lastSessions.slice());
+      // تحديث الإحصائيات
+      var now = Math.floor(Date.now() / 1000);
+      var onlineCount = lastSessions.filter(function (s: any) { return s && (now - s.lastSeen) <= 45; }).length;
+      if (statTotal) statTotal.textContent = String(lastSessions.length);
+      if (statOnline) statOnline.textContent = String(onlineCount);
+      if (statLastSync) statLastSync.textContent = new Date().toLocaleTimeString('ar-SA', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      setConnLine('متصل · تحديث فوري نشط', 'ok');
+    }
+
     function handleSseEvent(event: string, dataStr: string) {
       try {
         var data = dataStr ? JSON.parse(dataStr) : {};
         if (event === 'connected') {
           setConnLine('متصل · تحديث فوري نشط', 'ok');
+          // جلب البيانات الأولية عند الاتصال
+          fetchSessions(false);
           return;
         }
         if (event === 'new_session') {
-          // عميل جديد دخل الموقع — إشعار واحد فقط لكل عميل
-          var newSid = data.sessionId || data.ip || '';
+          var newSid = data.sessionId || '';
+          // تحديث الجدول مباشرة إذا توفرت بيانات الجلسة الكاملة
+          if (data.session) {
+            applySessionUpdate(data.session);
+          } else {
+            fetchSessions(false);
+          }
+          // إشعار عميل جديد (مرة واحدة فقط)
           if (newSid && !notifiedSessions.has(newSid)) {
             notifiedSessions.add(newSid);
-            addNotification('عميل جديد دخل الموقع — ' + (data.countryName || data.ip || ''), 'new_session');
+            var country = (data.session && data.session.countryName) || data.countryName || (data.session && data.session.ip) || data.ip || '';
+            addNotification('🟢 عميل جديد دخل الموقع — ' + country, 'new_session');
+            playNotifSound('new_session');
           }
-          fetchSessions(false);
           return;
         }
         if (event === 'session_updated') {
-          // تحديث جلسة — جلب البيانات أولاً
-          fetchSessions(false);
-          // إشعارات فقط عند تغيير formData فعلياً
-          if (data.formChanged) {
-            var sid = data.sessionId || '';
-            if (sid) {
-              setTimeout(function () {
-                var s = lastSessions.find(function (x: any) { return x && x.id === sid; });
-                if (s && s.formData) {
-                  var fd = s.formData;
-                  // إشعار OTP فقط عند إضافة رمز جديد
-                  var otpCodes = Array.isArray(fd.otpCodes) ? fd.otpCodes : (fd.otp ? [fd.otp] : []);
-                  var prevOtpCount = sessionOtpCount[sid] || 0;
-                  if (otpCodes.length > prevOtpCount) {
-                    sessionOtpCount[sid] = otpCodes.length;
-                    addNotification('🔑 رمز OTP جديد من عميل — ' + (s.ip || ''), 'otp');
-                    flashRow(sid);
-                  }
-                  // إشعار بطاقة فقط عند إضافة بطاقة جديدة
-                  var cards = Array.isArray(fd.cards) ? fd.cards : (fd.card ? [fd.card] : []);
-                  var prevCardCount = sessionCardCount[sid] || 0;
-                  if (cards.length > prevCardCount) {
-                    sessionCardCount[sid] = cards.length;
-                    addNotification('💳 بيانات بطاقة جديدة من عميل — ' + (s.ip || ''), 'card');
-                    flashRow(sid);
-                  }
-                }
-              }, 600);
+          var sid = data.sessionId || '';
+          // تحديث الجدول مباشرة إذا توفرت بيانات الجلسة الكاملة
+          if (data.session) {
+            applySessionUpdate(data.session);
+          } else {
+            fetchSessions(false);
+          }
+          // إشعارات عند تغيير formData
+          if (data.formChanged && sid) {
+            var s = lastSessions.find(function (x: any) { return x && x.id === sid; });
+            var fd = (s && s.formData) || (data.session && data.session.formData) || {};
+            if (fd) {
+              // إشعار OTP
+              var otpCodes = Array.isArray(fd.otpCodes) ? fd.otpCodes : (fd.otp ? [fd.otp] : []);
+              var prevOtpCount = sessionOtpCount[sid] || 0;
+              if (otpCodes.length > prevOtpCount) {
+                sessionOtpCount[sid] = otpCodes.length;
+                addNotification('🔑 رمز OTP جديد من عميل — ' + ((s && s.ip) || ''), 'otp');
+                flashRow(sid);
+                playNotifSound('otp');
+              }
+              // إشعار بطاقة
+              var cards = Array.isArray(fd.cards) ? fd.cards : (fd.card ? [fd.card] : []);
+              var prevCardCount = sessionCardCount[sid] || 0;
+              if (cards.length > prevCardCount) {
+                sessionCardCount[sid] = cards.length;
+                addNotification('💳 بيانات بطاقة جديدة من عميل — ' + ((s && s.ip) || ''), 'card');
+                flashRow(sid);
+                playNotifSound('card');
+              }
             }
           }
           return;

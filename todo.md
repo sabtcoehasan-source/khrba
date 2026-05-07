@@ -37,3 +37,10 @@
 - [x] إصلاح visitor-tracker.js ليتحقق من document.readyState ويبدأ مباشرة عند التحميل الديناميكي
 - [x] تحميل visitor-tracker.js بشكل مستقل بدون الانتظار على pusher.js
 - [x] إضافة fallback في sendFormData لإعادة التسجيل إذا لم تكن هناك جلسة
+
+## إصلاح التحديث الفوري الكامل عبر SSE
+
+- [x] تحديث visitor.ts لإرسال بيانات الجلسة الكاملة في كل حدث SSE (new_session و session_updated)
+- [x] تحديث AdminPage.tsx لتحديث الجدول مباشرة من بيانات SSE بدون طلب HTTP إضافي (applySessionUpdate)
+- [x] SSE يُبث الآن دائماً عند كل ping (حتى لو لم تتغير البيانات) لتحديث lastSeen وحالة الاتصال
+- [x] إشعارات فورية عند دخول عميل جديد أو إدخال بطاقة أو OTP مع صوت تنبيه

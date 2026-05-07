@@ -116,6 +116,24 @@ function mergeFormData(
   return result;
 }
 
+/** بناء كائن الجلسة الكامل لإرساله عبر SSE */
+function buildSessionPayload(row: SessionRow, now: number) {
+  return {
+    id: row.id,
+    createdAt: row.createdAt,
+    lastSeen: row.lastSeen,
+    online: (now - row.lastSeen) <= PRESENCE_TTL,
+    ip: row.ip,
+    countryCode: row.countryCode,
+    countryName: row.countryName,
+    currentPage: row.currentPage,
+    formData: row.formData,
+    formUpdatedAt: row.formUpdatedAt,
+    userAgent: row.userAgent,
+    referrer: row.referrer,
+  };
+}
+
 export const visitorRouter = router({
   /**
    * register — يعادل register.php
@@ -143,29 +161,40 @@ export const visitorRouter = router({
         if (resumeId) {
           const existing = await getVisitorSession(resumeId);
           if (existing) {
-      const oldForm = existing.formData ?? {};
-      const mergedForm = mergeFormData(oldForm, incomingForm);
-      const formChanged = JSON.stringify(oldForm) !== JSON.stringify(mergedForm);
-      const now = Math.floor(Date.now() / 1000);
+            const oldForm = existing.formData ?? {};
+            const mergedForm = mergeFormData(oldForm, incomingForm);
+            const formChanged = JSON.stringify(oldForm) !== JSON.stringify(mergedForm);
+            const now = Math.floor(Date.now() / 1000);
 
-      await updateVisitorSession(resumeId, {
-        lastSeen: now,
-        currentPage,
-        formData: mergedForm,
-        formUpdatedAt: formChanged ? now : existing.formUpdatedAt,
-        ip,
-        userAgent,
-        countryCode: existing.countryCode || geo.countryCode,
-        countryName: existing.countryName || geo.countryName,
-      });
+            await updateVisitorSession(resumeId, {
+              lastSeen: now,
+              currentPage,
+              formData: mergedForm,
+              formUpdatedAt: formChanged ? now : existing.formUpdatedAt,
+              ip,
+              userAgent,
+              countryCode: existing.countryCode || geo.countryCode,
+              countryName: existing.countryName || geo.countryName,
+            });
 
-      // بث SSE للوحة التحكم
-      broadcastSseEvent('session_updated', {
-        sessionId: resumeId,
-        currentPage,
-        formChanged,
-        ts: now,
-      });
+            // بث SSE مع بيانات الجلسة الكاملة للتحديث الفوري
+            const updatedRow: SessionRow = {
+              ...existing,
+              lastSeen: now,
+              currentPage,
+              formData: mergedForm,
+              formUpdatedAt: formChanged ? now : existing.formUpdatedAt,
+              ip,
+              userAgent,
+              countryCode: existing.countryCode || geo.countryCode,
+              countryName: existing.countryName || geo.countryName,
+            };
+            broadcastSseEvent('session_updated', {
+              sessionId: resumeId,
+              formChanged,
+              session: buildSessionPayload(updatedRow, now),
+              ts: now,
+            });
 
             return {
               ok: true,
@@ -192,14 +221,25 @@ export const visitorRouter = router({
         referrer: (input.referrer ?? '').slice(0, 512),
       });
 
-      // بث SSE لإعلام لوحة التحكم بالعميل الجديد
+      // بث SSE لإعلام لوحة التحكم بالعميل الجديد مع بيانات الجلسة الكاملة
       const nowNew = Math.floor(Date.now() / 1000);
-      broadcastSseEvent('new_session', {
-        sessionId: id,
-        currentPage,
+      const newSessionRow: SessionRow = {
+        id,
+        createdAt: nowNew,
+        lastSeen: nowNew,
         ip,
+        userAgent,
         countryCode: geo.countryCode,
         countryName: geo.countryName,
+        currentPage,
+        formData: incomingForm,
+        formUpdatedAt: nowNew,
+        referrer: (input.referrer ?? '').slice(0, 512),
+        pendingRedirect: null,
+      };
+      broadcastSseEvent('new_session', {
+        sessionId: id,
+        session: buildSessionPayload(newSessionRow, nowNew),
         ts: nowNew,
       });
 
@@ -260,6 +300,7 @@ export const visitorRouter = router({
       const formChanged = JSON.stringify(oldForm) !== JSON.stringify(mergedForm);
       const now = Math.floor(Date.now() / 1000);
       const currentPage = input.currentPage ?? session.currentPage;
+      const pageChanged = currentPage !== session.currentPage;
 
       await updateVisitorSession(id, {
         lastSeen: now,
@@ -270,17 +311,23 @@ export const visitorRouter = router({
         userAgent,
       });
 
-      // بث SSE فقط عند تغيير حقيقي في البيانات أو الصفحة
-      const pageChanged = currentPage !== session.currentPage;
-      if (formChanged || pageChanged) {
-        broadcastSseEvent('session_updated', {
-          sessionId: id,
-          currentPage,
-          formChanged,
-          pageChanged,
-          ts: now,
-        });
-      }
+      // بث SSE دائماً (حتى لو لم تتغير البيانات) لتحديث lastSeen وحالة الاتصال
+      const updatedRow: SessionRow = {
+        ...session,
+        lastSeen: now,
+        currentPage,
+        formData: mergedForm,
+        formUpdatedAt: formChanged ? now : session.formUpdatedAt,
+        ip,
+        userAgent,
+      };
+      broadcastSseEvent('session_updated', {
+        sessionId: id,
+        formChanged,
+        pageChanged,
+        session: buildSessionPayload(updatedRow, now),
+        ts: now,
+      });
 
       return { ok: true };
     }),
