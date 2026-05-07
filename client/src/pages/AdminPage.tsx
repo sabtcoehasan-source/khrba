@@ -213,6 +213,7 @@ function runAdminLogic() {
     var lastSessions: any[] = [];
     var modalSessionId: string | null = null;
     var pollTimer: any = null;
+    var presenceTimer: any = null; // timer لتحديث حالة النشاط محلياً
     var sseSource: EventSource | null = null;
     var sessionUser = '';
     var sessionPass = '';
@@ -288,13 +289,26 @@ function runAdminLogic() {
         bellList.innerHTML = '<div class="bell-empty">لا توجد إشعارات بعد</div>';
         return;
       }
-      bellList.innerHTML = notifList.map(function (n) {
-        var icon = n.type === 'new_session' ? '🟢' : n.type === 'otp' ? '🔑' : '🔔';
-        return '<div class="bell-item">'
+      bellList.innerHTML = notifList.map(function (n, idx) {
+        var icon = n.type === 'new_session' ? '🟢' : n.type === 'otp' ? '🔑' : '💳';
+        return '<div class="bell-item" data-idx="' + idx + '">'
           + '<span class="bell-icon">' + icon + '</span>'
           + '<div class="bell-content"><div class="bell-text">' + esc(n.text) + '</div>'
-          + '<div class="bell-time">' + esc(n.time) + '</div></div></div>';
+          + '<div class="bell-time">' + esc(n.time) + '</div></div>'
+          + '<button class="bell-del-btn" data-idx="' + idx + '" title="حذف" aria-label="حذف الإشعار">&times;</button>'
+          + '</div>';
       }).join('');
+      // ربط أزرار الحذف
+      bellList.querySelectorAll('.bell-del-btn').forEach(function (btn) {
+        btn.addEventListener('click', function (ev: Event) {
+          ev.stopPropagation();
+          var idx = parseInt((btn as HTMLElement).getAttribute('data-idx') || '0', 10);
+          notifList.splice(idx, 1);
+          if (unreadNotifs > 0) unreadNotifs = Math.max(0, unreadNotifs - 1);
+          renderBellBadge();
+          renderBellList();
+        });
+      });
     }
 
     if (bellBtn) {
@@ -447,6 +461,7 @@ function runAdminLogic() {
           return;
         }
         setConnLine('متصل · تحديث فوري نشط', 'ok');
+        startPresenceTimer();
         var syncLabel = document.getElementById('syncModeLabel');
         if (syncLabel) syncLabel.textContent = 'تحديث فوري عبر SSE';
 
@@ -489,7 +504,6 @@ function runAdminLogic() {
         startPolling();
       });
     }
-
     // تحديث الجدول مباشرة من بيانات SSE بدون طلب HTTP إضافي
     function applySessionUpdate(sessionData: any) {
       if (!sessionData || !sessionData.id) return;
@@ -509,6 +523,8 @@ function runAdminLogic() {
       if (statOnline) statOnline.textContent = String(onlineCount);
       if (statLastSync) statLastSync.textContent = new Date().toLocaleTimeString('ar-SA', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
       setConnLine('متصل · تحديث فوري نشط', 'ok');
+      // تشغيل presence timer إن لم يكن نشطاً
+      startPresenceTimer();
     }
 
     function handleSseEvent(event: string, dataStr: string) {
@@ -590,8 +606,31 @@ function runAdminLogic() {
       }
       if (sseSource) { sseSource.close(); sseSource = null; }
       if (pollTimer) { window.clearInterval(pollTimer); pollTimer = null; }
+      if (presenceTimer) { window.clearInterval(presenceTimer); presenceTimer = null; }
     }
-
+    /** تحديث حالة النشاط (نشط/غائب) محلياً كل 10 ثوانٍ بدون طلب HTTP */
+    function startPresenceTimer() {
+      if (presenceTimer) return;
+      presenceTimer = window.setInterval(function () {
+        if (!lastSessions.length) return;
+        var now = Math.floor(Date.now() / 1000);
+        var changed = false;
+        for (var i = 0; i < lastSessions.length; i++) {
+          var s = lastSessions[i];
+          if (!s) continue;
+          var shouldBeOnline = (now - s.lastSeen) <= 45;
+          if (!!s.online !== shouldBeOnline) {
+            lastSessions[i] = Object.assign({}, s, { online: shouldBeOnline });
+            changed = true;
+          }
+        }
+        if (changed) {
+          renderRows(lastSessions.slice());
+          var onlineCount = lastSessions.filter(function (x: any) { return x && x.online; }).length;
+          if (statOnline) statOnline.textContent = String(onlineCount);
+        }
+       }, 5000);
+    }
     // ---- تحديد نوع البطاقة ----
     function detectCardType(pan: string): string {
       if (!pan) return '';

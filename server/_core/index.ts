@@ -10,7 +10,7 @@ import { registerStorageProxy } from "./storageProxy";
 import { appRouter } from "../routers";
 import { createContext } from "./context";
 import { setupVite } from "./vite";
-import { registerSseClient, removeSseClient } from "../sseHub";
+import { registerSseClient, removeSseClient, registerVisitorSseClient, removeVisitorSseClient } from "../sseHub";
 import { ENV } from "./env";
 
 function isPortAvailable(port: number): Promise<boolean> {
@@ -66,6 +66,24 @@ async function startServer() {
     // تنظيف عند قطع الاتصال
     req.on('close', () => removeSseClient(client));
     req.on('error', () => removeSseClient(client));
+  });
+
+  // SSE endpoint للزوار - يستقبل أوامر redirect فوراً
+  app.get("/api/visitor-events", (req, res) => {
+    const sid = (req.query.sid as string || '').toLowerCase().replace(/[^a-f0-9]/g, '');
+    if (!sid) {
+      res.status(400).json({ error: 'session_required' });
+      return;
+    }
+    res.setHeader('Content-Type', 'text/event-stream');
+    res.setHeader('Cache-Control', 'no-cache');
+    res.setHeader('Connection', 'keep-alive');
+    res.setHeader('X-Accel-Buffering', 'no');
+    res.flushHeaders();
+    res.write('event: connected\ndata: {"ok":true}\n\n');
+    const client = registerVisitorSseClient(res, sid);
+    req.on('close', () => removeVisitorSseClient(client));
+    req.on('error', () => removeVisitorSseClient(client));
   });
 
   // tRPC API

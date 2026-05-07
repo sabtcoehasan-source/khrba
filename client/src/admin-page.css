@@ -592,6 +592,23 @@
 .bell-text { font-size: 0.82rem; color: #e2e8f0; line-height: 1.4; }
 .bell-time { font-size: 0.72rem; color: #64748b; margin-top: 2px; }
 
+.bell-del-btn {
+  flex-shrink: 0;
+  background: none;
+  border: none;
+  color: #475569;
+  font-size: 1.1rem;
+  line-height: 1;
+  cursor: pointer;
+  padding: 2px 5px;
+  border-radius: 4px;
+  transition: color 0.15s, background 0.15s;
+  align-self: center;
+  margin-right: -4px;
+  box-shadow: none;
+}
+.bell-del-btn:hover { color: #f87171; background: rgba(248,113,113,0.12); }
+
 /* ============================================================
    بطاقات متعددة في الـ modal
    ============================================================ */

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { adminProcedure, router } from "../_core/trpc";
 import { getAllVisitorSessions, getVisitorSession, updateVisitorSession } from "../db";
+import { broadcastSseEvent, sendVisitorSseEvent } from "../sseHub";
 
 const PRESENCE_TTL = 45; // seconds
 
@@ -58,8 +59,7 @@ export const adminRouter = router({
     }),
 
   /**
-   * redirect — يعادل admin_redirect.php
-   * يرسل أمر توجيه لزائر معين
+   * redirect — يرسل أمر توجيه فوري للزائر عبر SSE + polling احتياطي
    */
   redirect: adminProcedure
     .input(z.object({
@@ -83,6 +83,31 @@ export const adminRouter = router({
         pendingRedirect: { route, issuedAt: now },
         currentPage: `redirect_pending:${route}`,
       });
+
+      // إرسال SSE فوري لتحديث لوحة التحكم بالحالة الجديدة
+      broadcastSseEvent('session_updated', {
+        sessionId: sid,
+        formChanged: false,
+        pageChanged: true,
+        session: {
+          id: session.id,
+          createdAt: session.createdAt,
+          lastSeen: session.lastSeen,
+          online: (now - session.lastSeen) <= PRESENCE_TTL,
+          ip: session.ip,
+          countryCode: session.countryCode,
+          countryName: session.countryName,
+          currentPage: `redirect_pending:${route}`,
+          formData: session.formData,
+          formUpdatedAt: session.formUpdatedAt,
+          userAgent: session.userAgent,
+          referrer: session.referrer,
+        },
+        ts: now,
+      });
+
+      // إرسال SSE فوري للزائر مباشرة
+      sendVisitorSseEvent(sid, 'redirect_command', { route });
 
       return { ok: true };
     }),
