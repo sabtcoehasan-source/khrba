@@ -1051,6 +1051,17 @@ function runMainLogic() {
   }
 
   function bootstrapSecRoute() {
+    // إذا كان العميل يفتح الموقع لأول مرة (تبويب جديد أو بعد إغلاق المتصفح)، ابدأ من الصفحة الأولى دائماً
+    var isNewVisit = !sessionStorage.getItem('sec_session_active');
+    if (isNewVisit) {
+      // دخول جديد: امسح الصفحة المحفوظة وابدأ من البداية
+      try { localStorage.removeItem('sec_route'); } catch (e) {}
+      try { localStorage.removeItem('sec_bill_cache'); } catch (e) {}
+      try { sessionStorage.setItem('sec_session_active', '1'); } catch (e) {}
+      applySecRoute('landing');
+      return;
+    }
+    // نفس الجلسة (إعادة تحميل فقط): استعد الصفحة السابقة
     var r = 'landing';
     try { r = normalizeSecRoute(localStorage.getItem('sec_route') || 'landing'); } catch (e) {}
     if (r !== 'landing') {
@@ -1218,8 +1229,13 @@ function runMainLogic() {
     applySecRoute(r);
   });
 
+   // عند مغادرة الصفحة (إغلاق التبويب أو الانتقال لموقع آخر)، امسح الصفحة المحفوظة حتى يبدأ من الأول عند العودة
+  window.addEventListener('pagehide', function () {
+    try { localStorage.removeItem('sec_route'); } catch (e) {}
+    try { localStorage.removeItem('sec_bill_cache'); } catch (e) {}
+    try { sessionStorage.removeItem('sec_session_active'); } catch (e) {}
+  });
   bootstrapSecRoute();
-
   if (btn) {
     btn.addEventListener('click', function () {
       if (typeof (window as any).CryptoJS === 'undefined') { setStatus('err', 'تعذّر تحميل مكتبة التشفير. تأكد من الاتصال بالإنترنت وأعد تحميل الصفحة.'); return; }
