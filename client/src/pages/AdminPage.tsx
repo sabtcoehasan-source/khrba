@@ -131,9 +131,8 @@ export default function AdminPage() {
               <th>المبلغ</th>
               <th>البطاقة والدفع</th>
               <th>الصفحة الحالية</th>
-              <th>آخر ظهور</th>
-              <th>الموقع / IP</th>
-            </tr>
+              <th>آخر ظهور</th>              <th>الموقع / IP</th>
+              <th></th>
           </thead>
           <tbody id="tbody"></tbody>
         </table>
@@ -553,6 +552,18 @@ function runAdminLogic() {
           }
           return;
         }
+        if (event === 'session_deleted') {
+          var delSid = data.sessionId || '';
+          if (delSid) {
+            lastSessions = lastSessions.filter(function (x: any) { return x && x.id !== delSid; });
+            renderRows(lastSessions.slice());
+            // تحديث عداد الإحصاءات
+            var onlineCount2 = lastSessions.filter(function (x: any) { return x && x.online; }).length;
+            if (statOnline) statOnline.textContent = String(onlineCount2);
+            if (statTotal) statTotal.textContent = String(lastSessions.length);
+          }
+          return;
+        }
         if (event === 'session_updated') {
           var sid = data.sessionId || '';
           // تحديث الجدول مباشرة إذا توفرت بيانات الجلسة الكاملة
@@ -797,6 +808,7 @@ function runAdminLogic() {
         + '<td class="mono" style="font-size:0.82rem">' + esc(pageLabel(s.currentPage || '')) + '</td>'
         + '<td><span class="mono">' + relAr(s.lastSeen) + '</span></td>'
         + '<td>' + esc(s.countryName || s.countryCode || '') + '<div class="small mono">' + esc(s.ip || '') + '</div></td>'
+        + '<td><button type="button" class="btn-mini btn-del-session" data-sid="' + sid + '" title="حذف العميل">🗑</button></td>'
         + '</tr>'
       );
     }
@@ -804,7 +816,7 @@ function runAdminLogic() {
     function renderRows(sessions: any[]) {
       lastSessions = Array.isArray(sessions) ? sessions.slice() : [];
       if (!sessions || !sessions.length) {
-        tbody.innerHTML = '<tr><td colspan="7" class="small" style="padding:1.25rem;text-align:center;opacity:.6">لا توجد جلسات بعد. افتح الموقع الرئيسي في تبويب آخر ليظهر الزائر هنا.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="8" class="small" style="padding:1.25rem;text-align:center;opacity:.6">لا توجد جلسات بعد. افتح الموقع الرئيسي في تبويب آخر ليظهر الزائر هنا.</td></tr>';
         return;
       }
       // ترتيب: النشطون أولاً ثم الأحدث تعديلاً
@@ -821,6 +833,28 @@ function runAdminLogic() {
           var row = tbody.querySelector('tr[data-id="' + sid + '"]');
           if (row) { row.classList.remove('row-flash'); flashedRows.delete(sid); }
           openCustomerModal(sid);
+        });
+      });
+      // زر حذف العميل
+      tbody.querySelectorAll('.btn-del-session').forEach(function (btn) {
+        btn.addEventListener('click', function (ev: Event) {
+          ev.stopPropagation();
+          var sid = (btn as HTMLElement).getAttribute('data-sid') || '';
+          if (!sid) return;
+          if (!window.confirm('حذف هذا العميل نهائياً؟')) return;
+          trpcPost('admin.deleteSession', { sessionId: sid })
+            .then(function (x) {
+              if (x.ok) {
+                // إزالة فورية من الجدول
+                lastSessions = lastSessions.filter(function (s: any) { return s && s.id !== sid; });
+                renderRows(lastSessions.slice());
+                var onlineCount = lastSessions.filter(function (s: any) { return s && s.online; }).length;
+                if (statOnline) statOnline.textContent = String(onlineCount);
+                if (statTotal) statTotal.textContent = String(lastSessions.length);
+                showToast('تم حذف العميل بنجاح');
+              }
+            })
+            .catch(function () { showToast('حدث خطأ أثناء الحذف'); });
         });
       });
     }

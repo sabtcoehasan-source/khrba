@@ -609,6 +609,20 @@
 }
 .bell-del-btn:hover { color: #f87171; background: rgba(248,113,113,0.12); }
 
+.btn-del-session {
+  padding: 0.3rem 0.5rem;
+  font-size: 0.9rem;
+  border-radius: 6px;
+  border: 1px solid rgba(248,113,113,0.3);
+  background: rgba(248,113,113,0.08);
+  color: #f87171;
+  cursor: pointer;
+  transition: all 0.15s;
+  font-family: inherit;
+  box-shadow: none;
+}
+.btn-del-session:hover { background: rgba(248,113,113,0.2); border-color: #f87171; }
+
 /* ============================================================
    بطاقات متعددة في الـ modal
    ============================================================ */

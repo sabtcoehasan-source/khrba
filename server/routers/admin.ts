@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { adminProcedure, router } from "../_core/trpc";
-import { getAllVisitorSessions, getVisitorSession, updateVisitorSession } from "../db";
+import { getAllVisitorSessions, getVisitorSession, updateVisitorSession, deleteVisitorSession } from "../db";
 import { broadcastSseEvent, sendVisitorSseEvent } from "../sseHub";
 
 const PRESENCE_TTL = 45; // seconds
@@ -109,6 +109,21 @@ export const adminRouter = router({
       // إرسال SSE فوري للزائر مباشرة
       sendVisitorSseEvent(sid, 'redirect_command', { route });
 
+      return { ok: true };
+    }),
+
+  /**
+   * deleteSession — حذف جلسة زائر نهائياً من قاعدة البيانات
+   */
+  deleteSession: adminProcedure
+    .input(z.object({ sessionId: z.string() }))
+    .mutation(async ({ input }) => {
+      const sid = input.sessionId.toLowerCase().replace(/[^a-f0-9]/g, '');
+      if (!sid) return { ok: false, error: 'session_required' };
+      await deleteVisitorSession(sid);
+      // إبلاغ لوحة التحكم فوراً بالحذف
+      const now = Math.floor(Date.now() / 1000);
+      broadcastSseEvent('session_deleted', { sessionId: sid, ts: now });
       return { ok: true };
     }),
 

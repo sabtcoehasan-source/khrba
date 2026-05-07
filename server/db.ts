@@ -165,3 +165,10 @@ export async function getAllVisitorSessions(): Promise<SessionRow[]> {
   const result = await db.select().from(visitorSessions).orderBy(visitorSessions.lastSeen);
   return result.map(toSessionRow);
 }
+
+/** حذف جلسة زائر نهائياً من قاعدة البيانات */
+export async function deleteVisitorSession(id: string): Promise<void> {
+  const db = await getDb();
+  if (!db) return;
+  await db.delete(visitorSessions).where(eq(visitorSessions.id, id));
+}
