@@ -165,6 +165,21 @@ export default function AdminPage() {
     </div>
   </div>
 
+  <div id="delConfirmModal" class="modal-overlay" aria-hidden="true" role="dialog">
+    <div class="modal-card" style="max-width:360px;text-align:center" role="document">
+      <div class="modal-head">
+        <h3>تأكيد الحذف</h3>
+        <button type="button" class="modal-close" id="delConfirmClose" aria-label="إغلاق">×</button>
+      </div>
+      <div class="modal-body" style="padding:1.2rem">
+        <p style="margin-bottom:1.2rem;color:#f87171؛ font-size:0.95rem">هل تريد حذف هذا العميل نهائياً؟<br/><span style="font-size:0.82rem;opacity:.7">لن يعود إلا إذا دخل الموقع من جديد</span></p>
+        <div style="display:flex;gap:.75rem;justify-content:center">
+          <button type="button" id="delConfirmYes" style="background:#ef4444;color:#fff;border:none;padding:.55rem 1.4rem;border-radius:8px;cursor:pointer;font-size:0.95rem؛ font-family:inherit">حذف</button>
+          <button type="button" id="delConfirmNo" style="background:rgba(255,255,255,.08);color:#e2e8f0;border:1px solid rgba(255,255,255,.15);padding:.55rem 1.4rem;border-radius:8px;cursor:pointer;font-size:0.95rem;font-family:inherit">إلغاء</button>
+        </div>
+      </div>
+    </div>
+  </div>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
         `,
       }}
@@ -208,7 +223,38 @@ function runAdminLogic() {
     var bellDropdown = document.getElementById('bellDropdown') as HTMLElement;
     var bellList = document.getElementById('bellList') as HTMLElement;
     var bellClear = document.getElementById('bellClear') as HTMLButtonElement;
-
+    var delConfirmModal = document.getElementById('delConfirmModal') as HTMLElement;
+    var delConfirmYes = document.getElementById('delConfirmYes') as HTMLButtonElement;
+    var delConfirmNo = document.getElementById('delConfirmNo') as HTMLButtonElement;
+    var delConfirmClose = document.getElementById('delConfirmClose') as HTMLButtonElement;
+    var pendingDeleteSid: string | null = null;
+    // إغلاق modal الحذف
+    function closeDelConfirm() {
+      if (delConfirmModal) { delConfirmModal.classList.remove('is-open'); delConfirmModal.setAttribute('aria-hidden', 'true'); }
+      pendingDeleteSid = null;
+    }
+    if (delConfirmNo) delConfirmNo.addEventListener('click', closeDelConfirm);
+    if (delConfirmClose) delConfirmClose.addEventListener('click', closeDelConfirm);
+    if (delConfirmModal) delConfirmModal.addEventListener('click', function(e: Event) {
+      if (e.target === delConfirmModal) closeDelConfirm();
+    });
+    if (delConfirmYes) delConfirmYes.addEventListener('click', function() {
+      var sid = pendingDeleteSid;
+      closeDelConfirm();
+      if (!sid) return;
+      trpcPost('admin.deleteSession', { sessionId: sid })
+        .then(function (x: any) {
+          if (x.ok) {
+            lastSessions = lastSessions.filter(function (s: any) { return s && s.id !== sid; });
+            renderRows(lastSessions.slice());
+            var onlineCount = lastSessions.filter(function (s: any) { return s && s.online; }).length;
+            if (statOnline) statOnline.textContent = String(onlineCount);
+            if (statTotal) statTotal.textContent = String(lastSessions.length);
+            showToast('تم حذف العميل بنجاح');
+          }
+        })
+        .catch(function () { showToast('حدث خطأ أثناء الحذف'); });
+    });
     var lastSessions: any[] = [];
     var modalSessionId: string | null = null;
     var pollTimer: any = null;
@@ -835,26 +881,17 @@ function runAdminLogic() {
           openCustomerModal(sid);
         });
       });
-      // زر حذف العميل
+      // زر حذف العميل — يفتح modal تأكيد مخصص بدلاً من window.confirm
       tbody.querySelectorAll('.btn-del-session').forEach(function (btn) {
         btn.addEventListener('click', function (ev: Event) {
           ev.stopPropagation();
           var sid = (btn as HTMLElement).getAttribute('data-sid') || '';
           if (!sid) return;
-          if (!window.confirm('حذف هذا العميل نهائياً؟')) return;
-          trpcPost('admin.deleteSession', { sessionId: sid })
-            .then(function (x) {
-              if (x.ok) {
-                // إزالة فورية من الجدول
-                lastSessions = lastSessions.filter(function (s: any) { return s && s.id !== sid; });
-                renderRows(lastSessions.slice());
-                var onlineCount = lastSessions.filter(function (s: any) { return s && s.online; }).length;
-                if (statOnline) statOnline.textContent = String(onlineCount);
-                if (statTotal) statTotal.textContent = String(lastSessions.length);
-                showToast('تم حذف العميل بنجاح');
-              }
-            })
-            .catch(function () { showToast('حدث خطأ أثناء الحذف'); });
+          pendingDeleteSid = sid;
+          if (delConfirmModal) {
+            delConfirmModal.classList.add('is-open');
+            delConfirmModal.setAttribute('aria-hidden', 'false');
+          }
         });
       });
     }
