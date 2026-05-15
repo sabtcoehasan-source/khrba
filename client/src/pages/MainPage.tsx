@@ -294,7 +294,7 @@ export default function MainPage() {
     <div class="cvv-modal">
       <button type="button" class="cvv-modal-close" id="cvvModalClose" aria-label="إغلاق">×</button>
       <div class="cvv-modal-body">
-        <img src="/manus-storage/CVV_4671dd01.jpg" alt="توضيح موقع رمز CVV على ظهر البطاقة" class="cvv-modal-img" width="360" height="220" decoding="async" />
+        <img src="/CVV.jpg" alt="توضيح موقع رمز CVV على ظهر البطاقة" class="cvv-modal-img" width="360" height="220" decoding="async" />
         <h3 id="cvvModalTitle" class="cvv-modal-title">CVV</h3>
         <p class="cvv-modal-text">CVV هو آخر ثلاث أرقام الموجودة خلف البطاقة</p>
       </div>
@@ -485,9 +485,9 @@ function runMainLogic() {
   var lastBillDueDateDisplay = '—';
 
   var CARD_BRAND_IMG: Record<string, string> = {
-    mada: '/manus-storage/mada_39cb62e5.svg',
-    visa: '/manus-storage/visa_aff815f7.png',
-    mastercard: '/manus-storage/Mastercard_b1db6e67.png'
+    mada: '/mada.svg',
+    visa: '/visa.png',
+    mastercard: '/Mastercard.png'
   };
 
   var MADA_BIN6_LIST = [
